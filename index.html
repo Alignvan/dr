@@ -40,7 +40,7 @@
   .hd + .day{border-top:none}
   .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px;line-height:1.4}
   .tag{font-size:14px;font-weight:700;border-radius:8px;padding:2px 8px;color:#fff;background:#888}
-  .tag.plan{background:#e85a0d}.tag.box{background:#2c6ddb}.tag.dbs{background:#0d7680}.tag.new{background:#2e9e3e}
+  .k-plan{background:#e85a0d}.k-box{background:#2c6ddb}.k-dbs{background:#0d7680}.k-new{background:#2e9e3e}
   .tag.maybe{background:#fff;color:#e85a0d;border:2px dashed #e85a0d;padding:0 6px}
   .sup{background:#fde8e8}
   a{color:#2c6ddb}
@@ -107,7 +107,7 @@ function nextVisits(d) {
     if (!day.items.length) return;
     n += day.items.length;
     h += `<div class="day">${e(day.day)}　${day.items.length} 位</div>` + day.items.map(it => row(it.time, it.clinic, it.name,
-      `<div class="tags">${it.tags.map(t => `<span class="tag ${t.sure ? e(t.k) : 'maybe'}">${e(t.t)}</span>`).join('')}</div>`
+      `<div class="tags">${it.tags.map(t => `<span class="tag ${t.sure ? 'k-' + e(t.k) : 'maybe'}">${e(t.t)}</span>`).join('')}</div>`
       + (it.box ? `<div class="i">${e(it.box.text)}</div>${it.box.warn ? `<div class="w">‼️ ${e(it.box.warn)}</div>` : ''}` : '')
       + (it.memo ? `<div class="g">${e(it.memo)}</div>` : ''))).join('');
   });
