@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>謝醫師今日</title>
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="今日">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icon.png">
+<!-- 醫師自己看的網頁（2026-12-11 醫師決定）。這裡只有外殼，病人資料不放 GitHub：
+     打開時用網址的 d=（醫師密碼）去 Google 網頁程式讀（跟找牙套網頁同一個程式、另一組密碼）。
+     資料由 Mac 醫師網頁/build.py 每 30 分鐘送一次。 -->
+<style>
+  body{font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif;margin:0;padding:12px;padding-top:max(12px,env(safe-area-inset-top));background:#f4f4f6;color:#222}
+  h1{font-size:22px;margin:4px 0 10px}
+  .head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+  .upd{font-size:12px;color:#888;text-align:right;margin-top:6px;line-height:1.4;flex:none}
+  .box{background:#fff;border:3px solid;border-radius:14px;margin-bottom:16px;overflow:hidden}
+  .hd{color:#fff;font-weight:700;font-size:18px;padding:10px 14px}
+  .警{border-color:#d61a1a}.警 .hd{background:#d61a1a}
+  .ok{border-color:#2e9e3e}.ok .hd{background:#2e9e3e}
+  .約{border-color:#222}.約 .hd{background:#222}
+  .辦{border-color:#2c6ddb}.辦 .hd{background:#2c6ddb}
+  .sub{font-size:14px;font-weight:700;color:#d61a1a;padding:10px 14px 0}
+  .row{padding:10px 14px;border-top:1px solid #eee}
+  .hd + .row,.sub + .row{border-top:none}
+  .top{display:flex;gap:10px;align-items:baseline}
+  .t{width:46px;font-size:15px;flex:none;color:#555}
+  .c{font-size:14px;color:#888;flex:none}
+  .n{font-size:18px;font-weight:700}
+  .m{flex:1;min-width:0}
+  .i{font-size:15px;margin-top:2px}
+  .w{font-size:15px;margin-top:2px;color:#d61a1a;font-weight:700}
+  .g{font-size:13px;margin-top:3px;color:#999;word-break:break-all}
+  .day{background:#f0f0f2;font-weight:700;font-size:15px;padding:6px 14px;border-top:1px solid #e4e4e4}
+  .hd + .day{border-top:none}
+  .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+  .tag{font-size:14px;font-weight:700;border-radius:8px;padding:2px 8px;color:#fff;background:#888}
+  .tag.plan{background:#e85a0d}.tag.box{background:#2c6ddb}.tag.dbs{background:#0d7680}.tag.new{background:#2e9e3e}
+  .tag.maybe{background:#fff;color:#e85a0d;border:2px dashed #e85a0d;padding:0 6px}
+  .sup{background:#fde8e8}
+  a{color:#2c6ddb}
+  .none{padding:12px 14px;color:#999}
+  details{background:#fff;border-radius:14px;margin-bottom:10px;overflow:hidden}
+  summary{padding:12px 14px;font-size:16px;font-weight:700;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:8px}
+  summary::-webkit-details-marker{display:none}
+  summary::before{content:"▸";color:#2c6ddb;margin-right:6px}
+  details[open] > summary::before{content:"▾"}
+  summary span:first-child{flex:1}
+  summary small{font-size:12px;color:#999;font-weight:400;flex:none;padding-top:3px}
+  details iframe{width:100%;border:0;display:block;border-top:1px solid #eee;min-height:80px}
+  .in{padding:0 14px 12px;font-size:15px;line-height:1.6}
+  .ft{font-size:13px;color:#888;text-align:center;margin:12px 0 30px;line-height:1.6}
+  .err{color:#d61a1a}
+</style>
+</head>
+<body>
+<div class="head"><h1>今天要看的</h1><div class="upd" id="upd">載入中…</div></div>
+<div id="main"></div>
+<div class="ft" id="ft"></div>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycby8MsLEAkGO_SRgHMQFzlC0l-1leYhMgbVq7SzHGZt1dJY9hLu-wJzJ3oZNEySo6T2V/exec';
+const SAVE = 'drData';
+let KEY = new URLSearchParams(location.search).get('d') || '';
+try { if (KEY) localStorage.setItem('drKey', KEY); else KEY = localStorage.getItem('drKey') || ''; } catch (e) {}
+let data = null, stale = false;
+const opened = {};                                 // 點開過的摺疊區，重畫時保持打開
+const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+
+function row(time, clinic, name, inner, cls) {
+  return `<div class="row ${cls || ''}"><div class="top">${time ? `<div class="t">${e(time)}</div>` : ''}<div class="m">`
+       + `<span class="n">${e(name)}</span>${clinic ? ` <span class="c">${e(clinic)}</span>` : ''}${inner || ''}</div></div></div>`;
+}
+
+function warnings(d) {
+  let h = '', n = 0;
+  if (d.work.length) {
+    h += '<div class="sub">上班警告</div>' + d.work.map(w => `<div class="row ${w.super ? 'sup' : ''}"><div class="i">${w.super ? '‼️ ' : ''}${e(w.text)}</div></div>`).join('');
+    n += d.work.length;
+  }
+  if (d.ya.length) {
+    h += '<div class="sub">YA!SMILE 未送單</div>' + d.ya.map(r => row('', r.clinic, r.name, `<div class="g">掃描 ${e(r.scan)}</div>`)).join('');
+    n += d.ya.length;
+  }
+  if (d.scans.length) {
+    h += '<div class="sub">隱適美口掃還沒送</div>' + d.scans.map(r => row('', '', r.name, `<div class="g">掃描 ${e(r.scan)}</div>`)).join('');
+    n += d.scans.length;
+  }
+  if (d.alerts.length) {
+    const ic = {super: '‼️', red: '🔴', yellow: '🟡'};
+    h += '<div class="sub">牙套進度</div>' + d.alerts.map(a => row(a.time, a.clinic, a.name,
+      `<div class="${a.lv === 'yellow' ? 'i' : 'w'}">${ic[a.lv] || ''} ${e(a.text)}${a.link ? `　<a href="${e(a.link)}" target="_blank">UPS</a>` : ''}</div><div class="g">回診 ${e(a.day)}</div>`)).join('');
+    n += d.alerts.length;
+  }
+  return n ? `<div class="box 警"><div class="hd">要注意　${n} 項</div>${h}</div>`
+           : '<div class="box ok"><div class="hd">沒有警告</div></div>';
+}
+
+function nextVisits(d) {
+  let h = '', n = 0;
+  d.next.forEach(day => {
+    if (day.missing) { h += `<div class="day">${e(day.day)}</div><div class="none">這天的約診還沒抓到</div>`; return; }
+    if (!day.items.length) return;
+    n += day.items.length;
+    h += `<div class="day">${e(day.day)}　${day.items.length} 位</div>` + day.items.map(it => row(it.time, it.clinic, it.name,
+      `<div class="tags">${it.tags.map(t => `<span class="tag ${t.sure ? e(t.k) : 'maybe'}">${e(t.t)}</span>`).join('')}</div>`
+      + (it.box ? `<div class="i">${e(it.box.text)}</div>${it.box.warn ? `<div class="w">‼️ ${e(it.box.warn)}</div>` : ''}` : '')
+      + (it.memo ? `<div class="g">${e(it.memo)}</div>` : ''))).join('');
+  });
+  return `<div class="box 約"><div class="hd">下次約診要準備　兩週內 ${n} 位</div>${h || '<div class="none">兩週內沒有要看動畫、討論治療計畫、拿牙套、DBS 的病人</div>'}</div>`;
+}
+
+function todo(d) {
+  if (d.todo == null) return '<div class="box 辦"><div class="hd">今天的待辦</div><div class="none">提醒事項這次沒讀到</div></div>';
+  return `<div class="box 辦"><div class="hd">今天的待辦　${d.todo.length} 件</div>`
+       + (d.todo.length ? d.todo.map(t => row(t.old ? t.when + ' 起' : t.when, '', t.title, t.line ? `<div class="g">${e(t.line)}</div>` : '')).join('')
+                        : '<div class="none">今天沒有待辦</div>') + '</div>';
+}
+
+function fold(id, title, time, inner) {
+  return `<details data-id="${e(id)}" ${opened[id] ? 'open' : ''}><summary><span>${e(title)}</span><small>${e(time || '')}</small></summary>${inner}</details>`;
+}
+
+function others(d) {
+  let h = '';
+  (d.pages || []).forEach((p, i) => { h += fold('p' + i, p.title, p.time, `<iframe data-i="${i}" title="${e(p.title)}"></iframe>`); });
+  if (d.assist) {
+    const s = d.assist.clinics.map(c => `<div><b>${e(c.clinic)}</b>　`
+      + (c.prep.length ? `下次約診還沒整理：${e(c.prep.join('、'))}　` : '')
+      + (c.stale.length ? `<span class="err">到貨超過 2 個工作日沒整理：${e(c.stale.join('、'))}</span>` : '')
+      + (!c.prep.length && !c.stale.length ? '都整理好了' : '') + '</div>').join('');
+    h += fold('as', '三家助理整理牙套', d.assist.updated.slice(5), `<div class="in">${s}</div>`);
+  }
+  h += fold('xr', `欣樂 X 光還沒傳　${d.xray.length} 位`, '', `<div class="in">${d.xray.length ? d.xray.map(x => `${e(x.name)}（資收 ${e(x.visit)}）`).join('、') : '沒有'}</div>`);
+  h += fold('hc', '自動化健康檢查', '', `<div class="in">${e(d.health || '沒有紀錄')}</div>`);
+  h += `<details><summary><span><a href="${e(d.credits)}" target="_blank" onclick="event.stopPropagation()">學分網頁</a></span><small>另開</small></summary></details>`;
+  return h;
+}
+
+function render() {
+  const d = data, m = document.getElementById('main');
+  if (!d || d.err && !d.updated) {
+    m.innerHTML = `<div class="box 警"><div class="hd">${e(d && d.err === '網址不對' ? '網址不對，請用醫師的網址打開' : (d && d.err) || '讀不到資料')}</div></div>`;
+    return;
+  }
+  document.getElementById('upd').innerHTML = `資料 ${e(d.updated)}` + (stale ? '<br>更新中…' : '');
+  m.innerHTML = warnings(d) + nextVisits(d) + todo(d) + others(d);
+  document.getElementById('ft').innerHTML = (d.err && d.err.length ? `<div class="err">這次有幾項沒讀到：${e(d.err.join('；'))}</div>` : '')
+    + 'Mac 每 30 分鐘更新一次；下拉或切回來會重讀';
+  m.querySelectorAll('details[data-id]').forEach(x => {
+    x.addEventListener('toggle', () => { opened[x.dataset.id] = x.open; if (x.open) fill(x); });
+    if (x.open) fill(x);
+  });
+}
+
+function fill(det) {                                // 點開才放 iCloud 網頁進去，高度跟著內容
+  const f = det.querySelector('iframe');
+  if (!f || f.dataset.done) return;
+  f.dataset.done = 1;
+  f.onload = () => {
+    const fit = () => { try { f.style.height = f.contentDocument.documentElement.scrollHeight + 'px'; } catch (err) {} };
+    fit(); setTimeout(fit, 300);
+    try { f.contentDocument.querySelectorAll('a[href]').forEach(a => a.target = '_blank'); } catch (err) {}
+  };
+  f.srcdoc = data.pages[+f.dataset.i].html;
+}
+
+let loading = false;
+function load() {
+  if (loading || !KEY) { if (!KEY) { data = {err: '網址不對'}; render(); } return; }
+  loading = true;
+  fetch(API + '?api=1&d=' + encodeURIComponent(KEY)).then(r => r.json()).then(d => {
+    data = d; stale = false;
+    if (!d.err) try { localStorage.setItem(SAVE, JSON.stringify(d)); } catch (err) {}
+    render();
+  }).catch(() => { stale = false; if (!data) data = {err: '讀不到資料（網路？）'}; render(); })
+    .finally(() => { loading = false; });
+}
+
+try { const old = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (old && !old.err) { data = old; stale = true; render(); } } catch (err) {}
+load();
+setInterval(() => { if (document.visibilityState === 'visible') load(); }, 300000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
+</script>
+</body>
+</html>
