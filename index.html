@@ -56,6 +56,18 @@
   .in{padding:0 14px 12px;font-size:15px;line-height:1.6}
   .ft{font-size:13px;color:#888;text-align:center;margin:12px 0 30px;line-height:1.6}
   .err{color:#d61a1a}
+  @media (prefers-color-scheme:dark){   /* 手機深色模式：內嵌的 iCloud 網頁也會變深色，外框跟著變 */
+    body{background:#111;color:#eee}
+    .box,details{background:#1c1c1e}
+    .row,details iframe{border-color:#333}
+    .day{background:#2a2a2c;border-color:#333}
+    .t,.c{color:#aaa}.g,.none,.upd,.ft,summary small{color:#888}
+    .sup{background:#4a1515}
+    .k-plan,.k-box,.k-dbs,.k-new{filter:brightness(1.1)}
+    .tag.maybe{background:transparent}
+    .約{border-color:#555}.約 .hd{background:#333}
+    a{color:#6ea2ff}
+  }
 </style>
 </head>
 <body>
