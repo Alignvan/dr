@@ -121,19 +121,20 @@ function todo(d) {
                         : '<div class="none">今天沒有待辦</div>') + '</div>';
 }
 
-function fold(id, title, time, inner) {
+function fold(id, title, time, inner, first) {
+  if (opened[id] === undefined) opened[id] = !!first;   // 今日約診一開始就打開
   return `<details data-id="${e(id)}" ${opened[id] ? 'open' : ''}><summary><span>${e(title)}</span><small>${e(time || '')}</small></summary>${inner}</details>`;
 }
 
 function others(d) {
   let h = '';
-  (d.pages || []).forEach((p, i) => { h += fold('p' + i, p.title, p.time, `<iframe data-i="${i}" title="${e(p.title)}"></iframe>`); });
+  (d.pages || []).forEach((p, i) => { h += fold('p' + i, p.title, p.time, `<iframe data-i="${i}" title="${e(p.title)}"></iframe>`, p.open); });
   if (d.assist) {
     const s = d.assist.clinics.map(c => `<div><b>${e(c.clinic)}</b>　`
       + (c.prep.length ? `下次約診還沒整理：${e(c.prep.join('、'))}　` : '')
       + (c.stale.length ? `<span class="err">到貨超過 2 個工作日沒整理：${e(c.stale.join('、'))}</span>` : '')
       + (!c.prep.length && !c.stale.length ? '都整理好了' : '') + '</div>').join('');
-    h += fold('as', '三家助理整理牙套', d.assist.updated.slice(5), `<div class="in">${s}</div>`);
+    h += fold('as', '三家助理整理牙套', d.assist.updated.slice(5).replace('-', '/'), `<div class="in">${s}</div>`);
   }
   h += fold('xr', `欣樂 X 光還沒傳　${d.xray.length} 位`, '', `<div class="in">${d.xray.length ? d.xray.map(x => `${e(x.name)}（資收 ${e(x.visit)}）`).join('、') : '沒有'}</div>`);
   h += fold('hc', '自動化健康檢查', '', `<div class="in">${e(d.health || '沒有紀錄')}</div>`);
