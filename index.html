@@ -123,7 +123,7 @@ function nextVisits(d) {
       + (it.box ? `<div class="i">${e(it.box.text)}</div>${it.box.warn ? `<div class="w">‼️ ${e(it.box.warn)}</div>` : ''}` : '')
       + (it.memo ? `<div class="g">${e(it.memo)}</div>` : ''))).join('');
   });
-  return `<div class="box 約"><div class="hd">下次約診要準備　兩週內 ${n} 位</div>${h || '<div class="none">兩週內沒有要看動畫、討論治療計畫、拿牙套、DBS 的病人</div>'}</div>`;
+  return `<div class="box 約"><div class="hd">下次約診要準備　一週內 ${n} 位</div>${h || '<div class="none">一週內沒有要看動畫、討論治療計畫、拿牙套、DBS 的病人</div>'}</div>`;
 }
 
 function todo(d) {
