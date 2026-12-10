@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <!-- 醫師自己看的網頁（2026-12-11 醫師決定）。這裡只有外殼，病人資料不放 GitHub：
      打開時用網址的 d=（醫師密碼）去 Google 網頁程式讀（跟找牙套網頁同一個程式、另一組密碼）。
-     資料由 Mac 醫師網頁/build.py 每 30 分鐘送一次。 -->
+     資料由 Mac 醫師網頁/build.py 每小時整點送一次。 -->
 <style>
   html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   body{font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif;margin:0;padding:12px;padding-top:max(12px,env(safe-area-inset-top));background:#f4f4f6;color:#222}
@@ -163,7 +163,7 @@ function render() {
   document.getElementById('upd').innerHTML = `資料 ${e(d.updated)}` + (stale ? '<br>更新中…' : '');
   m.innerHTML = warnings(d) + nextVisits(d) + todo(d) + others(d);
   document.getElementById('ft').innerHTML = (d.err && d.err.length ? `<div class="err">這次有幾項沒讀到：${e(d.err.join('；'))}</div>` : '')
-    + 'Mac 每 30 分鐘更新一次；下拉或切回來會重讀';
+    + 'Mac 每小時整點更新一次；切回來會重讀';
   m.querySelectorAll('details[data-id]').forEach(x => {
     x.addEventListener('toggle', () => { opened[x.dataset.id] = x.open; if (x.open) fill(x); });
     if (x.open) fill(x);
