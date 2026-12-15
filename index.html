@@ -44,6 +44,11 @@
   .tag.maybe{background:#fff;color:#e85a0d;border:2px dashed #e85a0d;padding:0 6px}
   .sup{background:#fde8e8}
   a{color:#2c6ddb}
+  .arow{display:flex;gap:10px;align-items:center}
+  .act{flex:none;border:2px dashed #bbb;background:transparent;color:#666;border-radius:10px;padding:6px 10px;font:inherit;font-size:15px;font-weight:700;min-width:64px;line-height:1.25}
+  .act.on{border:2px solid #2e9e3e;background:#2e9e3e;color:#fff}
+  .act small{display:block;font-size:11px;font-weight:400}
+  .gone .m{opacity:.45}
   .none{padding:12px 14px;color:#999}
   details{background:#fff;border-radius:14px;margin-bottom:10px;overflow:hidden}
   summary{padding:12px 14px;font-size:16px;font-weight:700;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:8px}
@@ -88,19 +93,35 @@ function row(time, clinic, name, inner, cls) {
        + `<span class="n">${e(name)}</span>${clinic ? ` <span class="c">${e(clinic)}</span>` : ''}${inner || ''}</div></div></div>`;
 }
 
+// 按鈕（2026-12-15 醫師要）：YA 不用送、口掃廢案、上班忽略。按了先變灰，Mac 下個整點照做（同口頭說／廢案清單／忽略捷徑），提醒事項自動打勾。
+const ACT = {ya: '不用送', scan: '廢案', work: '忽略'};
+function btn(kind, id, name) {
+  if (!id) return '';
+  const k = kind + ':' + id, on = data.acts && data.acts[k];
+  return `<button class="act ${on ? 'on' : ''}" data-key="${e(k)}" data-kind="${kind}" data-name="${e(name)}">`
+       + (on ? `✓ 已按<small>${e(on)}</small>` : `${ACT[kind]}`) + '</button>';
+}
+function pressed(kind, id) { return !!(id && data.acts && data.acts[kind + ':' + id]); }
+function arow(inner, kind, id, name, cls) {
+  const p = pressed(kind, id);
+  return `<div class="row arow ${cls || ''} ${p ? 'gone' : ''}"><div class="m">${inner}${p ? '<div class="g">下個整點 Mac 會照做；按錯再按一次取消</div>' : ''}</div>${btn(kind, id, name)}</div>`;
+}
+
 function warnings(d) {
   let h = '', n = 0;
+  const cnt = (list, kind) => list.filter(x => !pressed(kind, x.id)).length;
   if (d.work.length) {
-    h += '<div class="sub">上班警告</div>' + d.work.map(w => `<div class="row ${w.super ? 'sup' : ''}"><div class="i">${w.super ? '‼️ ' : ''}${e(w.text)}</div></div>`).join('');
-    n += d.work.length;
+    h += '<div class="sub">上班警告</div>' + d.work.map(w => arow(`<div class="i">${w.super ? '‼️ ' : ''}${e(w.text)}</div>`
+         + (w.super ? '<div class="g">超級警告不能忽略</div>' : ''), 'work', w.super ? '' : w.id, w.text.slice(0, 20), w.super ? 'sup' : '')).join('');
+    n += cnt(d.work, 'work');
   }
   if (d.ya.length) {
-    h += '<div class="sub">YA!SMILE 未送單</div>' + d.ya.map(r => row('', r.clinic, r.name, `<div class="g">掃描 ${e(r.scan)}</div>`)).join('');
-    n += d.ya.length;
+    h += '<div class="sub">YA!SMILE 未送單</div>' + d.ya.map(r => arow(`<span class="n">${e(r.name)}</span> <span class="c">${e(r.clinic)}</span><div class="g">掃描 ${e(r.scan)}</div>`, 'ya', r.id, r.name)).join('');
+    n += cnt(d.ya, 'ya');
   }
   if (d.scans.length) {
-    h += '<div class="sub">隱適美口掃還沒送</div>' + d.scans.map(r => row('', '', r.name, `<div class="g">掃描 ${e(r.scan)}</div>`)).join('');
-    n += d.scans.length;
+    h += '<div class="sub">隱適美口掃還沒送</div>' + d.scans.map(r => arow(`<span class="n">${e(r.name)}</span><div class="g">掃描 ${e(r.scan)}</div>`, 'scan', r.id, r.name)).join('');
+    n += cnt(d.scans, 'scan');
   }
   if (d.alerts.length) {
     const ic = {super: '‼️', red: '🔴', yellow: '🟡'};
@@ -108,9 +129,30 @@ function warnings(d) {
       `<div class="${a.lv === 'yellow' ? 'i' : 'w'}">${ic[a.lv] || ''} ${e(a.text)}${a.link ? `　<a href="${e(a.link)}" target="_blank">UPS</a>` : ''}</div><div class="g">回診 ${e(a.day)}</div>`)).join('');
     n += d.alerts.length;
   }
-  return n ? `<div class="box 警"><div class="hd">要注意　${n} 項</div>${h}</div>`
-           : '<div class="box ok"><div class="hd">沒有警告</div></div>';
+  if (!h) return '<div class="box ok"><div class="hd">沒有警告</div></div>';
+  return `<div class="box ${n ? '警' : 'ok'}"><div class="hd">${n ? `要注意　${n} 項` : '都按過了，等 Mac 照做'}</div>${h}</div>`;
 }
+
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('button.act');
+  if (!b || b.disabled) return;
+  const k = b.dataset.key, on = !(data.acts && data.acts[k]);
+  data.acts = Object.assign({}, data.acts);
+  if (on) data.acts[k] = '剛剛'; else delete data.acts[k];
+  render();                                        // 先變色，再存
+  fetch(API, {method: 'POST', body: JSON.stringify({act: 'drset', d: KEY, key: k, kind: b.dataset.kind, name: b.dataset.name, on: on})})
+    .then(r => r.json()).then(r => {
+      if (r.err) throw new Error(r.err);
+      data.acts = r.acts || {};
+      try { localStorage.setItem(SAVE, JSON.stringify(data)); } catch (err) {}
+      render();
+    }).catch(err => {
+      data.acts = Object.assign({}, data.acts);
+      if (on) delete data.acts[k]; else data.acts[k] = '?';
+      render();
+      alert('沒存到，請再按一次（' + err.message + '）');
+    });
+});
 
 function nextVisits(d) {
   let h = '', n = 0;
