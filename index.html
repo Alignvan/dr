@@ -123,6 +123,16 @@ function warnings(d) {
     h += '<div class="sub">隱適美口掃還沒送</div>' + d.scans.map(r => arow(`<span class="n">${e(r.name)}</span><div class="g">掃描 ${e(r.scan)}</div>`, 'scan', r.id, r.name)).join('');
     n += cnt(d.scans, 'scan');
   }
+  // 隱適美加速（2026-12-18 醫師）：還沒進製作、這輪還沒成功申請加速的。PID 按一下複製，貼到 LINE 隱適美客服公佈欄。
+  const bo = d.boost || {todo: [], done: []};
+  if (bo.todo.length || bo.done.length) {
+    h += '<div class="sub">隱適美還沒申請加速</div>' + bo.todo.map(r => `<div class="row arow"><div class="m"><span class="n">${e(r.name)}</span><div class="g">${e(r.status)}</div></div>`
+      + (r.pid ? `<button class="act cpid" data-pid="${e(r.pid)}">PID ${e(r.pid)}<small>按一下複製</small></button>` : '<span class="g">PID 明天才有</span>') + '</div>').join('')
+      + (bo.todo.length ? '' : '<div class="row"><div class="g">都申請過了</div></div>')
+      + (bo.done.length ? `<details class="in"><summary><span class="g">這輪已申請加速 ${bo.done.length} 位（點開看）</span></summary>`
+        + bo.done.map(r => `<div class="row"><div class="m"><span class="n">${e(r.name)}</span> <span class="c">${e(r.at)}${r.n > 1 ? `　申請 ${r.n} 次` : ''}</span><div class="g">${e(r.status)}</div></div></div>`).join('') + '</details>' : '');
+    n += bo.todo.length;
+  }
   if (d.alerts.length) {
     const ic = {super: '‼️', red: '🔴', yellow: '🟡'};
     h += '<div class="sub">牙套進度</div>' + d.alerts.map(a => row(a.time, a.clinic, a.name,
@@ -134,6 +144,11 @@ function warnings(d) {
 }
 
 document.addEventListener('click', ev => {
+  const c = ev.target.closest('button.cpid');
+  if (c) {
+    navigator.clipboard.writeText(c.dataset.pid).then(() => { c.querySelector('small').textContent = '已複製，貼到 LINE 客服'; });
+    return;
+  }
   const b = ev.target.closest('button.act');
   if (!b || b.disabled) return;
   const k = b.dataset.key, on = !(data.acts && data.acts[k]);
