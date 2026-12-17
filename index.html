@@ -192,6 +192,7 @@ function others(d) {
   }
   h += fold('xr', `欣樂 X 光還沒傳　${d.xray.length} 位`, '', `<div class="in">${d.xray.length ? d.xray.map(x => `${e(x.name)}（資收 ${e(x.visit)}）`).join('、') : '沒有'}</div>`);
   h += fold('hc', '自動化健康檢查', '', `<div class="in">${e(d.health || '沒有紀錄')}</div>`);
+  if (d.assist_links) h += `<details><summary><span>助理網頁　${d.assist_links.map(([n, u]) => `<a href="${e(u)}" target="_blank" onclick="event.stopPropagation()">${e(n)}</a>`).join('　')}</span><small>另開</small></summary></details>`;
   h += `<details><summary><span><a href="${e(d.credits)}" target="_blank" onclick="event.stopPropagation()">學分網頁</a></span><small>另開</small></summary></details>`;
   return h;
 }
