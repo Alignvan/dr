@@ -50,6 +50,10 @@
   .act small{display:block;font-size:11px;font-weight:400}
   .gone .m{opacity:.45}
   .none{padding:12px 14px;color:#999}
+  .box details{margin:0;border-radius:0;border-top:1px solid #eee}.box .hd + details{border-top:none}
+  summary.hd{font-size:18px;padding:10px 14px}summary.hd::before{color:#fff}
+  summary.sub{font-size:15px;padding:10px 14px;color:#d61a1a}summary.sub::before{color:#d61a1a}
+  .oth > details{margin:0;border-radius:0;border-top:1px solid #eee}.oth > details summary{font-weight:400;padding-left:28px}
   details{background:#fff;border-radius:14px;margin-bottom:10px;overflow:hidden}
   summary{padding:12px 14px;font-size:16px;font-weight:700;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:8px}
   summary::-webkit-details-marker{display:none}
@@ -85,7 +89,8 @@ const SAVE = 'drData';
 let KEY = new URLSearchParams(location.search).get('d') || '';
 try { if (KEY) localStorage.setItem('drKey', KEY); else KEY = localStorage.getItem('drKey') || ''; } catch (e) {}
 let data = null, stale = false;
-const opened = {};                                 // 點開過的摺疊區，重畫時保持打開
+let opened = {};
+try { opened = JSON.parse(localStorage.getItem('drOpen') || '{}'); } catch (e) {}   // 2026-12-18 醫師：每塊都摺疊、預設收起來，記住打開過的                                 // 點開過的摺疊區，重畫時保持打開
 const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 
 function row(time, clinic, name, inner, cls) {
@@ -107,36 +112,46 @@ function arow(inner, kind, id, name, cls) {
   return `<div class="row arow ${cls || ''} ${p ? 'gone' : ''}"><div class="m">${inner}${p ? '<div class="g">下個整點 Mac 會照做；按錯再按一次取消</div>' : ''}</div>${btn(kind, id, name)}</div>`;
 }
 
+function sec(id, cls, title, inner) {               // 摺疊一塊，預設收起來（醫師 2026-12-18）
+  return `<details data-id="${e(id)}" ${opened[id] ? 'open' : ''}><summary class="${cls}"><span>${title}</span></summary>${inner}</details>`;
+}
+
 function warnings(d) {
   let h = '', n = 0;
   const cnt = (list, kind) => list.filter(x => !pressed(kind, x.id)).length;
   if (d.work.length) {
-    h += '<div class="sub">上班警告</div>' + d.work.map(w => arow(`<div class="i">${w.super ? '‼️ ' : ''}${e(w.text)}</div>`
-         + (w.super ? '<div class="g">超級警告不能忽略</div>' : ''), 'work', w.super ? '' : w.id, w.text.slice(0, 20), w.super ? 'sup' : '')).join('');
+    const wr = w => arow(`<div class="i">${w.super ? '‼️ ' : ''}${e(w.text)}</div>`
+         + (w.super ? '<div class="g">超級警告不能忽略</div>' : ''), 'work', w.super ? '' : w.id, w.text.slice(0, 20), w.super ? 'sup' : '');
+    const sp = d.work.filter(w => w.super), nm = d.work.filter(w => !w.super);
+    h += sp.map(wr).join('');                       // 超級警告一直攤開
+    if (nm.length) h += sec('w-work', 'sub', `上班警告　${cnt(nm, 'work')}`, nm.map(wr).join(''));
     n += cnt(d.work, 'work');
   }
   if (d.ya.length) {
-    h += '<div class="sub">YA!SMILE 未送單</div>' + d.ya.map(r => arow(`<span class="n">${e(r.name)}</span> <span class="c">${e(r.clinic)}</span><div class="g">掃描 ${e(r.scan)}</div>`, 'ya', r.id, r.name)).join('');
+    h += sec('w-ya', 'sub', `YA!SMILE 未送單　${cnt(d.ya, 'ya')}`, d.ya.map(r => arow(`<span class="n">${e(r.name)}</span> <span class="c">${e(r.clinic)}</span><div class="g">掃描 ${e(r.scan)}</div>`, 'ya', r.id, r.name)).join(''));
     n += cnt(d.ya, 'ya');
   }
   if (d.scans.length) {
-    h += '<div class="sub">隱適美口掃還沒送</div>' + d.scans.map(r => arow(`<span class="n">${e(r.name)}</span><div class="g">掃描 ${e(r.scan)}</div>`, 'scan', r.id, r.name)).join('');
+    h += sec('w-scan', 'sub', `隱適美口掃還沒送　${cnt(d.scans, 'scan')}`, d.scans.map(r => arow(`<span class="n">${e(r.name)}</span><div class="g">掃描 ${e(r.scan)}</div>`, 'scan', r.id, r.name)).join(''));
     n += cnt(d.scans, 'scan');
   }
   // 隱適美加速（2026-12-18 醫師）：還沒進製作、這輪還沒成功申請加速的。PID 按一下複製，貼到 LINE 隱適美客服公佈欄。
   const bo = d.boost || {todo: [], done: []};
   if (bo.todo.length || bo.done.length) {
-    h += '<div class="sub">隱適美還沒申請加速</div>' + bo.todo.map(r => `<div class="row arow"><div class="m"><span class="n">${e(r.name)}</span><div class="g">${e(r.status)}</div></div>`
+    h += sec('w-boost', 'sub', `隱適美還沒申請加速　${bo.todo.length}`, bo.todo.map(r => `<div class="row arow"><div class="m"><span class="n">${e(r.name)}</span><div class="g">${e(r.status)}</div></div>`
       + (r.pid ? `<button class="act cpid" data-pid="${e(r.pid)}">PID ${e(r.pid)}<small>按一下複製</small></button>` : '<span class="g">PID 明天才有</span>') + '</div>').join('')
       + (bo.todo.length ? '' : '<div class="row"><div class="g">都申請過了</div></div>')
       + (bo.done.length ? `<details class="in"><summary><span class="g">這輪已申請加速 ${bo.done.length} 位（點開看）</span></summary>`
-        + bo.done.map(r => `<div class="row"><div class="m"><span class="n">${e(r.name)}</span> <span class="c">${e(r.at)}${r.n > 1 ? `　申請 ${r.n} 次` : ''}</span><div class="g">${e(r.status)}</div></div></div>`).join('') + '</details>' : '');
+        + bo.done.map(r => `<div class="row"><div class="m"><span class="n">${e(r.name)}</span> <span class="c">${e(r.at)}${r.n > 1 ? `　申請 ${r.n} 次` : ''}</span><div class="g">${e(r.status)}</div></div></div>`).join('') + '</details>' : ''));
     n += bo.todo.length;
   }
   if (d.alerts.length) {
     const ic = {super: '‼️', red: '🔴', yellow: '🟡'};
-    h += '<div class="sub">牙套進度</div>' + d.alerts.map(a => row(a.time, a.clinic, a.name,
-      `<div class="${a.lv === 'yellow' ? 'i' : 'w'}">${ic[a.lv] || ''} ${e(a.text)}${a.link ? `　<a href="${e(a.link)}" target="_blank">UPS</a>` : ''}</div><div class="g">回診 ${e(a.day)}</div>`)).join('');
+    const ar = a => row(a.time, a.clinic, a.name,
+      `<div class="${a.lv === 'yellow' ? 'i' : 'w'}">${ic[a.lv] || ''} ${e(a.text)}${a.link ? `　<a href="${e(a.link)}" target="_blank">UPS</a>` : ''}</div><div class="g">回診 ${e(a.day)}</div>`);
+    const sp = d.alerts.filter(a => a.lv === 'super'), nm = d.alerts.filter(a => a.lv !== 'super');
+    h += sp.map(ar).join('');                       // ‼️ 一直攤開
+    if (nm.length) h += sec('w-box', 'sub', `牙套進度　${nm.length}${nm.some(a => a.lv === 'red') ? '（🔴）' : ''}`, nm.map(ar).join(''));
     n += d.alerts.length;
   }
   if (!h) return '<div class="box ok"><div class="hd">沒有警告</div></div>';
@@ -180,18 +195,17 @@ function nextVisits(d) {
       + (it.box ? `<div class="i">${e(it.box.text)}</div>${it.box.warn ? `<div class="w">‼️ ${e(it.box.warn)}</div>` : ''}` : '')
       + (it.memo ? `<div class="g">${e(it.memo)}</div>` : ''))).join('');
   });
-  return `<div class="box 約"><div class="hd">下次約診要準備　一週內 ${n} 位</div>${h || '<div class="none">一週內沒有要看動畫、討論治療計畫、拿牙套、DBS 的病人</div>'}</div>`;
+  return `<div class="box 約">${sec('nv', 'hd', `下次約診要準備　一週內 ${n} 位`, h || '<div class="none">一週內沒有要看動畫、討論治療計畫、拿牙套、DBS 的病人</div>')}</div>`;
 }
 
 function todo(d) {
   if (d.todo == null) return '<div class="box 辦"><div class="hd">今天的待辦</div><div class="none">提醒事項這次沒讀到</div></div>';
-  return `<div class="box 辦"><div class="hd">今天的待辦　${d.todo.length} 件</div>`
-       + (d.todo.length ? d.todo.map(t => row(t.old ? t.when + ' 起' : t.when, '', t.title, t.line ? `<div class="g">${e(t.line)}</div>` : '')).join('')
+  return `<div class="box 辦">` + sec('td', 'hd', `今天的待辦　${d.todo.length} 件`, d.todo.length ? d.todo.map(t => row(t.old ? t.when + ' 起' : t.when, '', t.title, t.line ? `<div class="g">${e(t.line)}</div>` : '')).join('')
                         : '<div class="none">今天沒有待辦</div>') + '</div>';
 }
 
 function fold(id, title, time, inner, first) {
-  if (opened[id] === undefined) opened[id] = !!first;   // 今日約診一開始就打開
+  if (opened[id] === undefined) opened[id] = false;      // 2026-12-18 醫師：全部預設收起來
   return `<details data-id="${e(id)}" ${opened[id] ? 'open' : ''}><summary><span>${e(title)}</span><small>${e(time || '')}</small></summary>${inner}</details>`;
 }
 
@@ -219,11 +233,12 @@ function render() {
     return;
   }
   document.getElementById('upd').innerHTML = `資料 ${e(d.updated)}` + (stale ? '<br>更新中…' : '');
-  m.innerHTML = warnings(d) + nextVisits(d) + todo(d) + others(d);
+  m.innerHTML = warnings(d) + nextVisits(d) + todo(d)
+    + `<details class="oth" data-id="oth" ${opened.oth ? 'open' : ''}><summary><span>其他</span></summary>${others(d)}</details>`;
   document.getElementById('ft').innerHTML = (d.err && d.err.length ? `<div class="err">這次有幾項沒讀到：${e(d.err.join('；'))}</div>` : '')
     + 'Mac 每小時整點更新一次；切回來會重讀';
   m.querySelectorAll('details[data-id]').forEach(x => {
-    x.addEventListener('toggle', () => { opened[x.dataset.id] = x.open; if (x.open) fill(x); });
+    x.addEventListener('toggle', () => { opened[x.dataset.id] = x.open; try { localStorage.setItem('drOpen', JSON.stringify(opened)); } catch (e) {} if (x.open) fill(x); });
     if (x.open) fill(x);
   });
 }
