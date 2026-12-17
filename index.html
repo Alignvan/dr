@@ -90,7 +90,7 @@ let KEY = new URLSearchParams(location.search).get('d') || '';
 try { if (KEY) localStorage.setItem('drKey', KEY); else KEY = localStorage.getItem('drKey') || ''; } catch (e) {}
 let data = null, stale = false;
 // 2026-12-18：GitHub 讓手機留舊網頁最多 10 分鐘 → 打開時偷看最新版，版本不同就換新（改網頁時 VER 要改）
-const VER = '2026-12-18b';
+const VER = '2026-12-18c';
 fetch(location.pathname + '?nc=' + Date.now(), {cache: 'no-store'}).then(r => r.text()).then(t => {
   const m = t.match(/const VER = '([^']+)'/);
   if (m && m[1] !== VER) { const u = new URL(location.href); if (u.searchParams.get('v') !== m[1]) { u.searchParams.set('v', m[1]); location.replace(u); } }
@@ -140,16 +140,6 @@ function warnings(d) {
   if (d.scans.length) {
     h += sec('w-scan', 'sub', `隱適美口掃還沒送　${cnt(d.scans, 'scan')}`, d.scans.map(r => arow(`<span class="n">${e(r.name)}</span><div class="g">掃描 ${e(r.scan)}</div>`, 'scan', r.id, r.name)).join(''));
     n += cnt(d.scans, 'scan');
-  }
-  // 隱適美加速（2026-12-18 醫師）：還沒進製作、這輪還沒成功申請加速的。PID 按一下複製，貼到 LINE 隱適美客服公佈欄。
-  const bo = d.boost || {todo: [], done: []};
-  if (bo.todo.length || bo.done.length) {
-    h += sec('w-boost', 'sub', `隱適美還沒申請加速　${bo.todo.length}`, bo.todo.map(r => `<div class="row arow"><div class="m"><span class="n">${e(r.name)}</span><div class="g">${e(r.status)}</div></div>`
-      + (r.pid ? `<button class="act cpid" data-pid="${e(r.pid)}">PID ${e(r.pid)}<small>按一下複製</small></button>` : '<span class="g">PID 明天才有</span>') + '</div>').join('')
-      + (bo.todo.length ? '' : '<div class="row"><div class="g">都申請過了</div></div>')
-      + (bo.done.length ? `<details class="in"><summary><span class="g">這輪已申請加速 ${bo.done.length} 位（點開看）</span></summary>`
-        + bo.done.map(r => `<div class="row"><div class="m"><span class="n">${e(r.name)}</span> <span class="c">${e(r.at)}${r.n > 1 ? `　申請 ${r.n} 次` : ''}</span><div class="g">${e(r.status)}</div></div></div>`).join('') + '</details>' : ''));
-    n += bo.todo.length;
   }
   if (d.alerts.length) {
     const ic = {super: '‼️', red: '🔴', yellow: '🟡'};
@@ -215,8 +205,19 @@ function fold(id, title, time, inner, first) {
   return `<details data-id="${e(id)}" ${opened[id] ? 'open' : ''}><summary><span>${e(title)}</span><small>${e(time || '')}</small></summary>${inner}</details>`;
 }
 
+function boostSec(d) {
+  // 隱適美加速（2026-12-18 醫師；醫師說不放要注意，放「其他」）：還沒進製作、這輪還沒成功申請加速的。PID 按一下複製，貼到 LINE 隱適美客服公佈欄。
+  const bo = d.boost || {todo: [], done: []};
+  if (!bo.todo.length && !bo.done.length) return '';
+    return sec('boost', '', `隱適美還沒申請加速　${bo.todo.length} 位`, bo.todo.map(r => `<div class="row arow"><div class="m"><span class="n">${e(r.name)}</span><div class="g">${e(r.status)}</div></div>`
+      + (r.pid ? `<button class="act cpid" data-pid="${e(r.pid)}">PID ${e(r.pid)}<small>按一下複製</small></button>` : '<span class="g">PID 明天才有</span>') + '</div>').join('')
+      + (bo.todo.length ? '' : '<div class="row"><div class="g">都申請過了</div></div>')
+      + (bo.done.length ? `<details class="in"><summary><span class="g">這輪已申請加速 ${bo.done.length} 位（點開看）</span></summary>`
+        + bo.done.map(r => `<div class="row"><div class="m"><span class="n">${e(r.name)}</span> <span class="c">${e(r.at)}${r.n > 1 ? `　申請 ${r.n} 次` : ''}</span><div class="g">${e(r.status)}</div></div></div>`).join('') + '</details>' : ''));
+}
+
 function others(d) {
-  let h = '';
+  let h = boostSec(d);
   (d.pages || []).forEach((p, i) => { h += fold('p' + i, p.title, p.time, `<iframe data-i="${i}" title="${e(p.title)}"></iframe>`, p.open); });
   if (d.assist) {
     const s = d.assist.clinics.map(c => `<div><b>${e(c.clinic)}</b>　`
