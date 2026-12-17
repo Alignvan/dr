@@ -89,6 +89,12 @@ const SAVE = 'drData';
 let KEY = new URLSearchParams(location.search).get('d') || '';
 try { if (KEY) localStorage.setItem('drKey', KEY); else KEY = localStorage.getItem('drKey') || ''; } catch (e) {}
 let data = null, stale = false;
+// 2026-12-18：GitHub 讓手機留舊網頁最多 10 分鐘 → 打開時偷看最新版，版本不同就換新（改網頁時 VER 要改）
+const VER = '2026-12-18b';
+fetch(location.pathname + '?nc=' + Date.now(), {cache: 'no-store'}).then(r => r.text()).then(t => {
+  const m = t.match(/const VER = '([^']+)'/);
+  if (m && m[1] !== VER) { const u = new URL(location.href); if (u.searchParams.get('v') !== m[1]) { u.searchParams.set('v', m[1]); location.replace(u); } }
+}).catch(() => {});
 let opened = {};
 try { opened = JSON.parse(localStorage.getItem('drOpen') || '{}'); } catch (e) {}   // 2026-12-18 醫師：每塊都摺疊、預設收起來，記住打開過的                                 // 點開過的摺疊區，重畫時保持打開
 const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
