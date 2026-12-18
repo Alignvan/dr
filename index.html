@@ -49,6 +49,8 @@
   .act{flex:none;border:2px dashed #bbb;background:transparent;color:#555;border-radius:10px;padding:6px 10px;font:inherit;font-size:15px;font-weight:700;min-width:64px;line-height:1.25}
   .act.cpid{border-color:#6ea2ff;background:#f0f6ff;color:#1a56db}
   .act.cpid small{color:#4b7bec}
+  .act.cpid.clicked{border:2px solid #2e9e3e;background:#eaf7ee;color:#1b6e2d}
+  .act.cpid.clicked small{color:#257a37}
   .act.on{border:2px solid #2e9e3e;background:#2e9e3e;color:#fff}
   .act.on small{color:#eaffef}
   .act small{display:block;font-size:11px;font-weight:400}
@@ -80,6 +82,8 @@
     .act{color:#f2f2f7;border-color:#787880;background:#2c2c2e}
     .act.cpid{color:#9ec5ff;border-color:#4b8bff;background:#1a2b4a}
     .act.cpid small{color:#c8dcff}
+    .act.cpid.clicked{border:2px solid #30d158;background:#173622;color:#8ef0a8}
+    .act.cpid.clicked small{color:#c5f7d2}
     .act.on{border-color:#30d158;background:#248a3d;color:#fff}
     .act.on small{color:#eaffef}
     .k-plan,.k-box,.k-dbs,.k-new{filter:brightness(1.1)}
@@ -100,13 +104,18 @@ let KEY = new URLSearchParams(location.search).get('d') || '';
 try { if (KEY) localStorage.setItem('drKey', KEY); else KEY = localStorage.getItem('drKey') || ''; } catch (e) {}
 let data = null, stale = false;
 // 2026-12-18：GitHub 讓手機留舊網頁最多 10 分鐘 → 打開時偷看最新版，版本不同就換新（改網頁時 VER 要改）
-const VER = '2026-12-19a';
+const VER = '2026-12-19b';
 fetch(location.pathname + '?nc=' + Date.now(), {cache: 'no-store'}).then(r => r.text()).then(t => {
   const m = t.match(/const VER = '([^']+)'/);
   if (m && m[1] !== VER) { const u = new URL(location.href); if (u.searchParams.get('v') !== m[1]) { u.searchParams.set('v', m[1]); location.replace(u); } }
 }).catch(() => {});
-let opened = {};
-try { opened = JSON.parse(localStorage.getItem('drOpen') || '{}'); } catch (e) {}   // 2026-12-18 醫師：每塊都摺疊、預設收起來，記住打開過的                                 // 點開過的摺疊區，重畫時保持打開
+let opened = {}, boostClicks = {};
+try { opened = JSON.parse(localStorage.getItem('drOpen') || '{}'); } catch (e) {}   // 2026-12-18 醫師：每塊都摺疊、預設收起來，記住打開過的
+try { boostClicks = JSON.parse(localStorage.getItem('drBoostClick') || '{}'); } catch (e) {}   // 2026-12-19 醫師：記住按過加速的時間（不消失、可重按，每日同步移除後自動清）
+function nowStamp() {
+  const n = new Date(), p = x => String(x).padStart(2, '0');
+  return `${n.getMonth() + 1}/${n.getDate()} ${p(n.getHours())}:${p(n.getMinutes())}`;
+}
 const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 
 function row(time, clinic, name, inner, cls) {
@@ -182,18 +191,19 @@ function copySync(txt) {
 document.addEventListener('click', ev => {
   const c = ev.target.closest('button.cpid');
   if (c) {
-    const pid = c.dataset.pid, sm = c.querySelector('small');
+    const pid = c.dataset.pid;
     copySync(pid);
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(pid).catch(() => {});
     }
-    c.classList.add('on');
+    const ts = nowStamp();
+    boostClicks[pid] = ts;
+    try { localStorage.setItem('drBoostClick', JSON.stringify(boostClicks)); } catch (err) {}
+    c.classList.add('clicked');
+    c.innerHTML = `✓ PID ${e(pid)}<small>已按 ${e(ts)}（可重按）</small>`;
     if (data && data.boost_line) {
-      if (sm) sm.textContent = '已複製，開啟 LINE…';
       const url = data.boost_line + encodeURIComponent('⭕️直接申請');
       setTimeout(() => { location.href = url; }, 60);
-    } else {
-      if (sm) sm.textContent = '已複製，貼到 LINE 客服';
     }
     return;
   }
@@ -243,14 +253,25 @@ function fold(id, title, time, inner, first) {
 }
 
 function boostSec(d) {
-  // 隱適美加速（2026-12-18 醫師；醫師說不放要注意，放「其他」）：還沒進製作、這輪還沒成功申請加速的。PID 按一下複製，貼到 LINE 隱適美客服公佈欄。
+  // 隱適美加速（2026-12-18 醫師；醫師說不放要注意，放「其他」）：還沒進製作、這輪還沒成功申請加速的。PID 按一下複製並開 LINE 預填「⭕️直接申請」；按過記時間換色、不消失、可重按。
   const bo = d.boost || {todo: [], done: []};
+  if (!stale) {
+    const active = new Set(bo.todo.map(r => String(r.pid || '')));
+    let dirty = false;
+    Object.keys(boostClicks).forEach(k => { if (!active.has(k)) { delete boostClicks[k]; dirty = true; } });
+    if (dirty) try { localStorage.setItem('drBoostClick', JSON.stringify(boostClicks)); } catch (err) {}
+  }
   if (!bo.todo.length && !bo.done.length) return '';
-    return sec('boost', '', `隱適美還沒申請加速　${bo.todo.length} 位`, bo.todo.map(r => `<div class="row arow"><div class="m"><span class="n">${e(r.name)}</span><div class="g">${e(r.status)}</div></div>`
-      + (r.pid ? `<button class="act cpid" data-pid="${e(r.pid)}">PID ${e(r.pid)}<small>${d.boost_line ? '複製並開 LINE 加速' : '按一下複製'}</small></button>` : '<span class="g">PID 明天才有</span>') + '</div>').join('')
-      + (bo.todo.length ? '' : '<div class="row"><div class="g">都申請過了</div></div>')
-      + (bo.done.length ? `<details class="in"><summary><span class="g">這輪已申請加速 ${bo.done.length} 位（點開看）</span></summary>`
-        + bo.done.map(r => `<div class="row"><div class="m"><span class="n">${e(r.name)}</span> <span class="c">${e(r.at)}${r.n > 1 ? `　申請 ${r.n} 次` : ''}</span><div class="g">${e(r.status)}</div></div></div>`).join('') + '</details>' : ''));
+  return sec('boost', '', `隱適美還沒申請加速　${bo.todo.length} 位`, bo.todo.map(r => {
+    const pid = String(r.pid || ''), ts = pid && boostClicks[pid];
+    const btnHtml = pid
+      ? `<button class="act cpid${ts ? ' clicked' : ''}" data-pid="${e(pid)}">${ts ? '✓ ' : ''}PID ${e(pid)}<small>${ts ? `已按 ${e(ts)}（可重按）` : (d.boost_line ? '複製並開 LINE 加速' : '按一下複製')}</small></button>`
+      : '<span class="g">PID 明天才有</span>';
+    return `<div class="row arow"><div class="m"><span class="n">${e(r.name)}</span><div class="g">${e(r.status)}</div></div>${btnHtml}</div>`;
+  }).join('')
+    + (bo.todo.length ? '' : '<div class="row"><div class="g">都申請過了</div></div>')
+    + (bo.done.length ? `<details class="in"><summary><span class="g">這輪已申請加速 ${bo.done.length} 位（點開看）</span></summary>`
+      + bo.done.map(r => `<div class="row"><div class="m"><span class="n">${e(r.name)}</span> <span class="c">${e(r.at)}${r.n > 1 ? `　申請 ${r.n} 次` : ''}</span><div class="g">${e(r.status)}</div></div></div>`).join('') + '</details>' : ''));
 }
 
 function others(d) {
