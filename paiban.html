@@ -122,6 +122,7 @@
     .g-cell.sel { border-color: var(--fg); }
     .g-num { font-size: 12px; font-weight: 700; }
     .g-bar { font-size: 10.5px; font-weight: 700; padding: 2px 1px; border-radius: 3px; white-space: nowrap; overflow: hidden; line-height: 1.25; letter-spacing: -0.3px; }
+    .g-blank { visibility: hidden; }
     .g-cell.nar .g-bar { font-size: 9px; letter-spacing: -0.5px; padding: 2px 0; }
     .g-tap { width: 100%; min-height: 36px; padding: 4px 2px; font-size: 14px; font-weight: 700; border-radius: 6px; margin: 1px 0; }
     .g-warn { box-shadow: inset 0 0 0 1.5px var(--off-fg); }
@@ -186,7 +187,7 @@
 
   <script>
     // GitHub 讓手機留舊網頁最多 10 分鐘 → 打開時偷看最新版，版本不同就換新（改網頁時 VER 要改）
-    const VER = '2026-12-20c';
+    const VER = '2026-12-20d';
     fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
       const m = t.match(/const VER = '([^']+)'/);
       if (m && m[1] !== VER) { const u = new URL(location.href); if (u.searchParams.get('v') !== m[1]) { u.searchParams.set('v', m[1]); location.replace(u); } }
@@ -368,7 +369,7 @@
     }
 
     function renderTimeline(visits) {
-      document.getElementById("timeline").innerHTML = [["君悅","每月 2 早"], ["欣樂","每月 2 診"], ["柏亞","每月 ≥1 午"]].map(([c, rule]) => {
+      document.getElementById("timeline").innerHTML = [["君悅","目標：每月 2 個週六早上"], ["欣樂","目標：每月 2 個週六門診"], ["柏亞","目標：每月至少 1 個週六下午"]].map(([c, rule]) => {
         const list = visits[c];
         const dim = state.filter !== "ALL" && state.filter !== c ? "dim" : "";
         const chain = list.map((it, idx) => {
@@ -543,21 +544,23 @@
           return v ? bar(pl + v, CLS[v], v, info && info.warn) : bar(pl + "休", "chip-rest");
         }).join("");
       }
+      // 平日固定兩行：上面下午、下面晚上（2026-12-20 醫師要）
+      const blank = `<div class="g-bar g-blank">&nbsp;</div>`;
+      const twoRows = (pmC, evC) => (!pmC && !evC) ? "" : (pmC ? bar("午" + pmC, CLS[pmC], pmC) : blank) + (evC ? bar("晚" + evC, CLS[evC], evC) : blank);
+      const fixedPm = fw => fw && fw.label.includes("午") ? fw.c : null;
+      const fixedEv = fw => fw && fw.label.includes("晚") ? fw.c : null;
       if (isJan) {
         const jd = JAN_DAYS[iso];
-        if (jd) return bar(jd.l, jd.t === "trip" ? "chip-tr" : (jd.t === "off" ? "chip-off" : "chip-jy"), jd.t === "work" ? "君悅" : undefined);
+        if (jd && jd.t === "work") return twoRows("君悅", "君悅");
+        if (jd) return bar(jd.l, jd.t === "trip" ? "chip-tr" : "chip-off");
         const fw = FIXED_WD[col + 1];
-        return fw ? bar(fw.label.replace(" ", ""), CLS[fw.c], fw.c) : "";
+        return twoRows(fixedPm(fw), fixedEv(fw));
       }
       if (HOL_DAYS[iso]) return bar(HOL_DAYS[iso], "chip-off");
       if (col === 6) return "";
       if (state.wdLeave[iso]) return bar("請假", "chip-tr");
-      let h = "";
-      const ex = state.wdExtra[iso];
-      if (ex) h += bar("午" + ex, CLS[ex], ex);
       const fw = FIXED_WD[col + 1];
-      if (fw) h += bar(fw.label.replace(" ", ""), CLS[fw.c], fw.c);
-      return h;
+      return twoRows(state.wdExtra[iso] || fixedPm(fw), fixedEv(fw));
     }
 
     function gridPanel(iso, slot) {
