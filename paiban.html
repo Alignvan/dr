@@ -103,6 +103,9 @@
     .g-num { font-size: 12px; font-weight: 700; }
     .g-bar { font-size: 10.5px; font-weight: 700; padding: 2px 1px; border-radius: 3px; white-space: nowrap; overflow: hidden; line-height: 1.25; letter-spacing: -0.3px; }
     .g-blank { visibility: hidden; }
+    .sug { opacity: 0.5; border-style: dashed !important; }
+    .cf { opacity: 1; }
+    .g-cf { font-weight: 700; color: var(--ok-fg); }
     .g-lu { margin-left: 3px; padding: 0 4px; border-radius: 4px; font-size: 10px; background: var(--xl-bg); color: var(--xl-fg); border: 1px solid var(--xl-bd); }
     .g-yw { margin-left: 3px; padding: 0 4px; border-radius: 4px; font-size: 10px; background: var(--by-bg); color: var(--by-fg); border: 1px solid var(--by-bd); }
     .g-ywhint { font-size: 13px; font-weight: 600; color: var(--by-fg); }
@@ -127,7 +130,7 @@
       <div class="row">
         <div>
           <h1>2027 年 1～7 月互動排班預排（含加診與發送預覽）</h1>
-          <div class="muted">週六在月曆上直接點早／午換診所，點日子看那天的按鈕；週三可加午君悅、週四可加午柏亞（14:30–17:30）；排完按發送預覽核對</div>
+          <div class="muted">自動預排只是建議；週六點一下才算確定（✓），再點換診所，只有確定的會送出；週三可加午君悅、週四可加午柏亞（14:30–17:30）；排完按發送預覽核對</div>
         </div>
         <div class="group">
           <div class="seg" id="viewSwitch">
@@ -168,7 +171,7 @@
 
   <script>
     // GitHub 讓手機留舊網頁最多 10 分鐘 → 打開時偷看最新版，版本不同就換新（改網頁時 VER 要改）
-    const VER = '2026-12-20g';
+    const VER = '2026-12-20h';
     fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
       const m = t.match(/const VER = '([^']+)'/);
       if (m && m[1] !== VER) { const u = new URL(location.href); if (u.searchParams.get('v') !== m[1]) { u.searchParams.set('v', m[1]); location.replace(u); } }
@@ -281,16 +284,20 @@
     function clone(o) { return JSON.parse(JSON.stringify(o)); }
     function loadSaved() {
       try { const r = localStorage.getItem(STORE_KEY); if (r) { const p = JSON.parse(r); if (p && p.sched) { EDIT_SATS.forEach(iso => { if (!p.sched[iso]) p.sched[iso] = clone(PRESETS.A[iso]); }); p.old = true; return p; } } } catch (_) {}
-      return { sched: clone(PRESETS.A), wdLeave: {}, wdExtra: {} };
+      return { sched: clone(PRESETS.A), wdLeave: {}, wdExtra: {}, conf: {} };
     }
     function save() {
-      try { localStorage.setItem(STORE_KEY, JSON.stringify({ sched: state.sched, wdLeave: state.wdLeave, wdExtra: state.wdExtra })); } catch (_) {}
+      try { localStorage.setItem(STORE_KEY, JSON.stringify({ sched: state.sched, wdLeave: state.wdLeave, wdExtra: state.wdExtra, conf: state.conf, base: state.base })); } catch (_) {}
     }
 
     const sv = loadSaved();
     let state = { view: "cal", lastView: "cal", sched: sv.sched, wdLeave: sv.wdLeave || {}, wdExtra: sv.wdExtra || {}, preset: sv.old ? null : "A", filter: "ALL", notice: "" };
     // 2026-12-20 醫師試過三種月曆版面，只留小格月曆（同紫弦跟診板）；一天一列、大表格拿掉
     state.calMonth = 2; state.sel = null;
+    // 建議／確定分開（2026-12-20 醫師要）：自動預排只是建議（淡色虛線），醫師點過的週六時段才算確定（✓），只有確定的才送出
+    state.conf = sv.conf || {}; state.base = sv.base || "A";
+    const ck = (iso, p) => `${iso}|${p}`;
+    const isConf = (iso, p) => Boolean(state.conf[ck(iso, p)]);
     function pad(n) { return String(n).padStart(2, "0"); }
     function md(iso) { const [,m,d] = iso.split("-"); return `${+m}/${+d}`; }
     function wdName(iso) { return "日一二三四五六"[new Date(iso+"T00:00:00").getDay()]; }
@@ -344,13 +351,18 @@
       return res;
     }
 
+    function unconfCount() {
+      let n = 0;
+      EDIT_SATS.forEach(iso => { const e = state.sched[iso]; if (e && e.mode === "open") ["am", "pm"].forEach(p => { if (e[p] && !isConf(iso, p)) n++; }); });
+      return n;
+    }
     function pendingEvents() {
       const evs = [];
       EDIT_SATS.forEach(iso => {
         const e = state.sched[iso];
         if (!e || e.mode !== "open") return;
-        if (e.am) evs.push({ iso, time: TIMES.sat_am[e.am], clinic: e.am, kind: "週六早" });
-        if (e.pm) evs.push({ iso, time: TIMES.sat_pm[e.pm], clinic: e.pm, kind: "週六午" });
+        if (e.am && isConf(iso, "am")) evs.push({ iso, time: TIMES.sat_am[e.am], clinic: e.am, kind: "週六早" });
+        if (e.pm && isConf(iso, "pm")) evs.push({ iso, time: TIMES.sat_pm[e.pm], clinic: e.pm, kind: "週六午" });
       });
       Object.entries(state.wdExtra).forEach(([iso, clinic]) => {
         if (clinic) evs.push({ iso, time: TIMES.wd_pm[clinic], clinic, kind: "平日下午加診" });
@@ -408,7 +420,7 @@
         const dim = state.filter !== "ALL" && (!v || state.filter !== v) ? "dim" : "";
         const hi = v && state.filter === v ? "hi" : "";
         const right = v && info && info.txt ? `<span class="${info.warn ? 'warn-txt' : ''}" style="font-weight:${info.warn?700:400};opacity:0.9">${info.txt}</span>` : `<span style="font-weight:400;opacity:0.6">點切換</span>`;
-        return `<button type="button" data-act="cycle" data-iso="${iso}" data-p="${p}" class="slot ${v ? CLS[v] : 'chip-rest'} ${dim} ${hi}"><span>${pl} ${v || '休息'}</span>${right}</button>`;
+        return `<button type="button" data-act="cycle" data-iso="${iso}" data-p="${p}" class="slot ${v ? CLS[v] : 'chip-rest'} ${dim} ${hi} ${isConf(iso, p) ? 'cf' : 'sug'}"><span>${isConf(iso, p) ? '✓ ' : '建議 '}${pl} ${v || '休息'}</span>${right}</button>`;
       };
       return mk("am", "早") + mk("pm", "午");
     }
@@ -451,7 +463,7 @@
         if (e.mode === "leave") return bar(isJan ? e.label : "請假", "chip-tr");
         return [["am", "早"], ["pm", "午"]].map(([p, pl]) => {
           const v = e[p], info = slot[`${iso}|${p}`];
-          if (!isJan) return `<button type="button" data-act="cycle" data-iso="${iso}" data-p="${p}" class="g-bar g-tap ${v ? CLS[v] : 'chip-rest'} ${state.filter !== 'ALL' && state.filter !== v ? 'dim' : ''} ${info && info.warn ? 'g-warn' : ''}">${pl}${v || '休'}</button>`;
+          if (!isJan) return `<button type="button" data-act="cycle" data-iso="${iso}" data-p="${p}" class="g-bar g-tap ${v ? CLS[v] : 'chip-rest'} ${state.filter !== 'ALL' && state.filter !== v ? 'dim' : ''} ${info && info.warn ? 'g-warn' : ''} ${isConf(iso, p) ? 'cf' : 'sug'}">${isConf(iso, p) ? '✓' : ''}${pl}${v || '休'}</button>`;
           return v ? bar(pl + v, CLS[v], v, info && info.warn) : bar(pl + "休", "chip-rest");
         }).join("");
       }
@@ -502,7 +514,10 @@
             const info = slot[`${iso}|${p}`];
             const gap = e[p] && info && info.txt ? `<span class="${info.warn ? 'warn-txt' : 'muted'}">${info.txt}</span>` : "";
             const opts = arr.map(v => `<button type="button" data-act="set" data-iso="${iso}" data-p="${p}" data-v="${v || ''}" class="${v ? CLS[v] : 'chip-rest'} ${e[p] === v ? 'on' : ''}">${v ? `${v}<small>${tm[v]}</small>` : '休息'}</button>`).join("");
-            return `<div><div class="row" style="margin-bottom:6px"><strong>${pl}診</strong>${gap}</div><div class="g-opts">${opts}</div></div>`;
+            const st = isConf(iso, p)
+              ? `<span class="g-cf">✓ 已確定</span> <button type="button" class="btn-link" data-act="unconf" data-iso="${iso}" data-p="${p}">取消確定</button>`
+              : `<span class="muted">建議（還沒確定，不會送出）</span>`;
+            return `<div><div class="row" style="margin-bottom:6px"><strong>${pl}診</strong>${gap}</div><div style="margin-bottom:6px">${st}</div><div class="g-opts">${opts}</div></div>`;
           }).join("") + `<div class="group">${HOL_SATS[iso] ? `<button type="button" data-act="hol" data-iso="${iso}">鎖回放假</button>` : ''}<button type="button" data-act="leave" data-iso="${iso}">這天請假</button></div>`;
         }
       } else if (HOL_DAYS[iso]) {
@@ -538,6 +553,7 @@
       return `<section class="card">
         <div class="g-nav">${nav(m - 1, "‹ 上月")}<h2>${y} 年 ${m} 月</h2>${nav(m + 1, "下月 ›")}</div>
         <div style="margin-top:8px">${badgesHtml(m)}</div>
+        <div class="muted" style="margin-top:6px">淡色虛線＝建議（不算數）；點一下＝確定 ✓（才會送出），再點換診所</div>
         <div class="g-grid">${cells}</div>
         ${gridPanel(selOk, slot)}
       </section>`;
@@ -573,6 +589,7 @@
           </div>
         </div>
         ${state.notice ? `<div class="chip-by" style="padding:10px;border-radius:10px;font-weight:600">${state.notice}</div>` : ''}
+        ${unconfCount() ? `<div class="chip-xl" style="padding:10px;border-radius:10px;font-weight:600">還有 ${unconfCount()} 個週六時段只是建議、您還沒點確定，不會送出</div>` : ''}
         <div class="two-col">
           <div style="display:flex;flex-direction:column;gap:8px">
             <div class="muted" style="font-weight:600">週六門診（${satEvs.length} 筆）</div>
@@ -646,15 +663,23 @@
         if (act === "cycle" && state.view === "cal") state.sel = iso;
         if (act === "set") {
           cur[btn.dataset.p] = btn.dataset.v || null;
+          state.conf[ck(iso, btn.dataset.p)] = true;
         } else if (act === "cycle") {
           const p = btn.dataset.p, arr = p === "am" ? CYCLE_AM : CYCLE_PM;
-          cur[p] = arr[(arr.indexOf(cur[p]) + 1) % arr.length];
+          if (!isConf(iso, p)) state.conf[ck(iso, p)] = true;   // 第一下：建議 → 確定（不換診所）
+          else cur[p] = arr[(arr.indexOf(cur[p]) + 1) % arr.length];
+        } else if (act === "unconf") {
+          const p = btn.dataset.p, b = PRESETS[state.base] && PRESETS[state.base][iso];
+          delete state.conf[ck(iso, p)];
+          if (b && b.mode === "open") cur[p] = b[p];
         } else if (act === "hol") {
           cur.mode = cur.mode === "holiday" ? "open" : "holiday";
           if (cur.mode === "holiday") { cur.am = null; cur.pm = null; }
+          delete state.conf[ck(iso, "am")]; delete state.conf[ck(iso, "pm")];
         } else if (act === "leave") {
           cur.mode = cur.mode === "leave" ? "open" : "leave";
           if (cur.mode === "leave") { cur.am = null; cur.pm = null; }
+          delete state.conf[ck(iso, "am")]; delete state.conf[ck(iso, "pm")];
         }
         state.preset = null;
       }
@@ -663,10 +688,19 @@
     });
 
     document.querySelectorAll(".preset-btn").forEach(b => b.addEventListener("click", () => {
-      state.sched = clone(PRESETS[b.dataset.preset]);
-      state.wdExtra = {};
-      state.wdLeave = {};
-      state.preset = b.dataset.preset;
+      const k = b.dataset.preset, P = PRESETS[k];
+      if (k === "EMPTY") {
+        if (!confirm("清空會把確定過的、加診、請假全部清掉，確定嗎？")) return;
+        state.sched = clone(P); state.wdExtra = {}; state.wdLeave = {}; state.conf = {};
+      } else {
+        EDIT_SATS.forEach(iso => {
+          const cur = state.sched[iso], has = isConf(iso, "am") || isConf(iso, "pm");
+          if (!cur || (!has && cur.mode !== "leave")) { state.sched[iso] = clone(P[iso]); return; }
+          if (cur.mode === "open" && P[iso].mode === "open") ["am", "pm"].forEach(p => { if (!isConf(iso, p)) cur[p] = P[iso][p]; });
+        });
+        state.base = k;
+      }
+      state.preset = k;
       state.notice = "";
       if (state.view === "send") state.view = state.lastView || "cal";
       save();
