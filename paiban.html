@@ -186,7 +186,7 @@
 
   <script>
     // GitHub 讓手機留舊網頁最多 10 分鐘 → 打開時偷看最新版，版本不同就換新（改網頁時 VER 要改）
-    const VER = '2026-12-20l';
+    const VER = '2026-12-20m';
     fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
       const m = t.match(/const VER = '([^']+)'/);
       if (m && m[1] !== VER) { const u = new URL(location.href); if (u.searchParams.get('v') !== m[1]) { u.searchParams.set('v', m[1]); location.replace(u); } }
@@ -197,16 +197,17 @@
       sat_pm: { "欣樂": "14:30–17:30", "柏亞": "14:30–17:30" },
       wd_pm:  { "君悅": "14:30–17:30", "柏亞": "14:30–17:30" }
     };
-    // 2026 年 12 月既定班表（唯讀，顯示已定案；2026-12-20 醫師要）
+    // 2026 年 12 月既定班表（唯讀，顯示已定案；核對自本機約診紀錄）
     const DEC_FIXED = {
-      "2026-12-05": { mode: "open", am: null, pm: "柏亞" },
+      "2026-12-05": { mode: "open", am: "欣樂", pm: "柏亞" },
       "2026-12-12": { mode: "open", am: null, pm: null },
-      "2026-12-19": { mode: "open", am: "君悅", pm: null },
+      "2026-12-19": { mode: "open", am: "君悅", pm: "欣樂" },
       "2026-12-26": { mode: "open", am: null, pm: null }
     };
     const DEC_DAYS = {
+      "2026-12-11": { t: "trip", l: "休假・欣樂休" },
       "2026-12-25": { t: "off", l: "行憲紀念日" },
-      "2026-12-29": { t: "trip", l: "休假" },
+      "2026-12-29": { t: "trip", l: "休假・欣樂休" },
       "2026-12-30": { t: "trip", l: "休假・君悅休" },
       "2026-12-31": { t: "trip", l: "休假・柏亞休" }
     };
