@@ -91,6 +91,8 @@
     .約{border-color:#555}.約 .hd{background:#333}
     a{color:#6ea2ff}
   }
+  .zxl{display:block;margin:0 0 10px;padding:8px 12px;border:1.5px solid #0d7680;border-radius:5px;color:#0d7680;font-weight:700;text-decoration:none;font-size:15px}
+  @media (prefers-color-scheme: dark){.zxl{color:#38b6c4;border-color:#38b6c4}}
 </style>
 </head>
 <body>
@@ -104,7 +106,7 @@ let KEY = new URLSearchParams(location.search).get('d') || '';
 try { if (KEY) localStorage.setItem('drKey', KEY); else KEY = localStorage.getItem('drKey') || ''; } catch (e) {}
 let data = null, stale = false;
 // 2026-12-18：GitHub 讓手機留舊網頁最多 10 分鐘 → 打開時偷看最新版，版本不同就換新（改網頁時 VER 要改）
-const VER = '2026-12-19b';
+const VER = '2026-12-19c';
 fetch(location.pathname + '?nc=' + Date.now(), {cache: 'no-store'}).then(r => r.text()).then(t => {
   const m = t.match(/const VER = '([^']+)'/);
   if (m && m[1] !== VER) { const u = new URL(location.href); if (u.searchParams.get('v') !== m[1]) { u.searchParams.set('v', m[1]); location.replace(u); } }
@@ -298,7 +300,9 @@ function render() {
     return;
   }
   document.getElementById('upd').innerHTML = `資料 ${e(d.updated)}` + (stale ? '<br>更新中…' : '');
-  m.innerHTML = warnings(d) + nextVisits(d) + todo(d)
+  const z = d.zx, zn = z ? z.leaves + z.short + z.msgs : 0;   // 跟診網頁入口（2026-12-19 醫師要：最上方一行，顯示待處理數）
+  const zxLine = `<a class="zxl" href="https://alignvan.github.io/zx/?z=${encodeURIComponent(KEY)}" target="_blank">跟診板　${z ? (zn ? [z.leaves ? '請假 ' + z.leaves : '', z.short ? '缺料 ' + z.short : '', z.msgs ? '留言 ' + z.msgs : ''].filter(Boolean).join('、') : '沒有待處理') : ''} ↗</a>`;
+  m.innerHTML = zxLine + warnings(d) + nextVisits(d) + todo(d)
     + `<details class="oth" data-id="oth" ${opened.oth ? 'open' : ''}><summary><span>其他</span></summary>${others(d)}</details>`;
   document.getElementById('ft').innerHTML = (d.err && d.err.length ? `<div class="err">這次有幾項沒讀到：${e(d.err.join('；'))}</div>` : '')
     + 'Mac 每小時整點更新一次；切回來會重讀';
