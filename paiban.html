@@ -186,7 +186,7 @@
 
   <script>
     // GitHub 讓手機留舊網頁最多 10 分鐘 → 打開時偷看最新版，版本不同就換新（改網頁時 VER 要改）
-    const VER = '2026-12-20n';
+    const VER = '2026-12-20o';
     fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
       const m = t.match(/const VER = '([^']+)'/);
       if (m && m[1] !== VER) { const u = new URL(location.href); if (u.searchParams.get('v') !== m[1]) { u.searchParams.set('v', m[1]); location.replace(u); } }
@@ -720,7 +720,7 @@
         ${sec(done ? "刪掉了" : "會刪掉", r.del, "之前從這裡寫的、現在取消了（只刪這個網頁建的）")}
         ${sec("日曆上本來就有", r.have, "您自己建的，不重複寫")}
         ${sec("上次已經寫過", r.mine)}
-        ${sec("要注意：日曆同時段有別家", r.clash, "您原本的行程，網頁不動，請自己看要不要改")}
+        ${sec("沒寫：日曆同時段已經是別家", r.clash, "您原本的行程，網頁不動；要換請先在日曆刪掉再發送")}
         ${!r.add.length && !r.del.length ? `<div class="muted">${done ? "" : "日曆跟這裡一樣，不用寫。"}</div>` : ""}
       </div>`;
     }
