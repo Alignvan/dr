@@ -124,7 +124,7 @@ let KEY = new URLSearchParams(location.search).get('d') || '';
 try { if (KEY) localStorage.setItem('drKey', KEY); else KEY = localStorage.getItem('drKey') || ''; } catch (e) {}
 let data = null, stale = false;
 // 2026-12-18：GitHub 讓手機留舊網頁最多 10 分鐘 → 打開時偷看最新版，版本不同就換新（改網頁時 VER 要改）
-const VER = '2026-12-19f';
+const VER = '2026-12-19g';
 fetch(location.pathname + '?nc=' + Date.now(), {cache: 'no-store'}).then(r => r.text()).then(t => {
   const m = t.match(/const VER = '([^']+)'/);
   if (m && m[1] !== VER) { const u = new URL(location.href); if (u.searchParams.get('v') !== m[1]) { u.searchParams.set('v', m[1]); location.replace(u); } }
@@ -324,7 +324,7 @@ function render() {
   m.innerHTML = zxLine + warnings(d) + nextVisits(d) + todo(d)
     + `<details class="oth" data-id="oth" ${opened.oth ? 'open' : ''}><summary><span>其他</span></summary>${others(d)}</details>`;
   document.getElementById('ft').innerHTML = (d.err && d.err.length ? `<div class="err">這次有幾項沒讀到：${e(d.err.join('；'))}</div>` : '')
-    + 'Mac 每小時整點更新一次；切回來會重讀';
+    + 'Mac 每小時整點檢查，有變才更新（最久 3 小時一定更新）；切回來會重讀';
   m.querySelectorAll('details[data-id]').forEach(x => {
     x.addEventListener('toggle', () => { opened[x.dataset.id] = x.open; try { localStorage.setItem('drOpen', JSON.stringify(opened)); } catch (e) {} if (x.open) fill(x); });
     if (x.open) fill(x);
