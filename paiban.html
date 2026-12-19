@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta name="robots" content="noindex">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2027 年 1～3 月互動排班預排（含加診與發送預覽）</title>
+  <style>
+    :root {
+      --bg: #f5f5f7; --card: #ffffff; --fg: #1d1d1f; --muted: #6e6e73; --line: #e5e5ea;
+      --primary: #0071e3; --primary-fg: #ffffff;
+      --sat-bg: #f4f8ff; --hol-bg: #fff5f6; --trip-bg: #faf5ff;
+      --jy-bg: #e0f2fe; --jy-fg: #0369a1; --jy-bd: #7dd3fc;
+      --xl-bg: #fef3c7; --xl-fg: #b45309; --xl-bd: #fcd34d;
+      --by-bg: #d1fae5; --by-fg: #047857; --by-bd: #6ee7b7;
+      --off-bg: #ffe4e6; --off-fg: #be123c; --off-bd: #fda4af;
+      --tr-bg: #f3e8ff; --tr-fg: #7e22ce; --tr-bd: #d8b4fe;
+      --ok-bg: #d1fae5; --ok-fg: #047857; --wn-bg: #fef3c7; --wn-fg: #b45309;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111214; --card: #1c1c1e; --fg: #f5f5f7; --muted: #98989d; --line: #2f2f35;
+        --primary: #0a84ff; --primary-fg: #ffffff;
+        --sat-bg: #182230; --hol-bg: #2a181c; --trip-bg: #24192e;
+        --jy-bg: rgba(56,189,248,0.2); --jy-fg: #7dd3fc; --jy-bd: rgba(56,189,248,0.48);
+        --xl-bg: rgba(251,191,36,0.18); --xl-fg: #fcd34d; --xl-bd: rgba(251,191,36,0.48);
+        --by-bg: rgba(52,211,153,0.18); --by-fg: #6ee7b7; --by-bd: rgba(52,211,153,0.48);
+        --off-bg: rgba(251,113,133,0.18); --off-fg: #fda4af; --off-bd: rgba(251,113,133,0.4);
+        --tr-bg: rgba(192,132,252,0.2); --tr-fg: #d8b4fe; --tr-bd: rgba(192,132,252,0.42);
+        --ok-bg: rgba(52,211,153,0.18); --ok-fg: #6ee7b7; --wn-bg: rgba(251,191,36,0.2); --wn-fg: #fcd34d;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 16px; background: var(--bg); color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; font-size: 14px; line-height: 1.4; }
+    .wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+    .sticky { position: sticky; top: 10px; z-index: 20; box-shadow: 0 4px 16px rgba(0,0,0,0.06); }
+    .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    h1 { margin: 0; font-size: 19px; } h2 { margin: 0; font-size: 16px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .divider { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
+    button { font: inherit; font-size: 13px; border-radius: 8px; padding: 6px 11px; border: 1px solid var(--line); background: transparent; color: var(--fg); cursor: pointer; }
+    button:active { transform: scale(0.97); }
+    .btn-primary { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); font-weight: 600; }
+    .btn-active { border-color: var(--primary); background: rgba(0,113,227,0.12); font-weight: 600; }
+    .seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); gap: 3px; }
+    .seg button { border: none; padding: 6px 12px; border-radius: 7px; font-weight: 600; color: var(--muted); }
+    .seg button.on { background: var(--primary); color: var(--primary-fg); }
+    .btn-link { border: none; padding: 2px 4px; font-size: 12px; text-decoration: underline; }
+    .sat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    @media (max-width: 820px) { .sat-grid, .two-col { grid-template-columns: 1fr; } }
+    .sat-day { padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); display: flex; flex-direction: column; gap: 7px; }
+    .sat-day.hol { background: var(--hol-bg); } .sat-day.trip { background: var(--trip-bg); }
+    .table-wrap { overflow-x: auto; margin-top: 10px; }
+    table { width: 100%; min-width: 760px; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
+    th, td { border: 1px solid var(--line); padding: 7px 6px; vertical-align: top; }
+    th { text-align: center; font-weight: 600; color: var(--muted); }
+    th.sat, td.sat { width: 26%; background: var(--sat-bg); }
+    th.wd-ex, td.wd-ex { width: 15%; }
+    th.sat { color: var(--fg); }
+    td.hol { background: var(--hol-bg); } td.trip { background: var(--trip-bg); }
+    .day-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-weight: 600; }
+    .slot { width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; margin-bottom: 5px; border-radius: 8px; font-weight: 600; font-size: 13px; text-align: left; }
+    .slot:last-child { margin-bottom: 0; }
+    .ex-btn { width: 100%; padding: 5px 6px; margin-bottom: 5px; border-radius: 7px; font-size: 12px; font-weight: 600; text-align: center; }
+    .wd-btn { width: 100%; text-align: left; padding: 4px 6px; border-radius: 7px; font-size: 12px; border: 1px solid transparent; color: var(--muted); }
+    .wd-btn:hover { border-color: var(--line); }
+    .dot { display: inline-block; width: 7px; height: 7px; border-radius: 99px; margin-right: 4px; vertical-align: middle; }
+    .dot-jy { background: #0284c7; } .dot-xl { background: #d97706; } .dot-by { background: #059669; }
+    .chip-jy { background: var(--jy-bg); color: var(--jy-fg); border: 1px solid var(--jy-bd); }
+    .chip-xl { background: var(--xl-bg); color: var(--xl-fg); border: 1px solid var(--xl-bd); }
+    .chip-by { background: var(--by-bg); color: var(--by-fg); border: 1px solid var(--by-bd); }
+    .chip-off { background: var(--off-bg); color: var(--off-fg); border: 1px solid var(--off-bd); text-align: center; padding: 6px; border-radius: 8px; font-weight: 600; }
+    .chip-tr { background: var(--tr-bg); color: var(--tr-fg); border: 1px solid var(--tr-bd); text-align: center; padding: 6px; border-radius: 8px; font-weight: 600; }
+    .chip-rest { background: transparent; color: var(--muted); border: 1px dashed var(--line); }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+    .badge-ok { background: var(--ok-bg); color: var(--ok-fg); } .badge-wn { background: var(--wn-bg); color: var(--wn-fg); }
+    .warn-txt { color: var(--off-fg); font-weight: 700; }
+    .dim { opacity: 0.2; } .hi { box-shadow: 0 0 0 2px currentColor; }
+    .timeline-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+    .timeline-row:last-child { border-bottom: none; }
+    .pill { display: inline-block; padding: 2px 7px; border-radius: 6px; font-weight: 600; }
+    .ev-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card sticky">
+      <div class="row">
+        <div>
+          <h1>2027 年 1～3 月互動排班預排（含加診與發送預覽）</h1>
+          <div class="muted">週六點方塊切換診所；週三可按「＋午君悅」、週四可按「＋午柏亞」（皆為 14:30–17:30）；排完按發送預覽核對</div>
+        </div>
+        <div class="group">
+          <div class="seg" id="viewSwitch">
+            <button type="button" data-view="sat">週六快排</button>
+            <button type="button" data-view="cal">完整月曆</button>
+          </div>
+          <button type="button" id="sendBtn" class="btn-primary">發送至 Google 日曆</button>
+        </div>
+      </div>
+
+      <div class="row divider">
+        <div class="group">
+          <span class="muted">套用草稿：</span>
+          <button type="button" data-preset="B" class="preset-btn">建議（2/27 休・3/6 補君悅）</button>
+          <button type="button" data-preset="C" class="preset-btn">備選（2/27 休・2 月君悅 2 天）</button>
+          <button type="button" data-preset="A" class="preset-btn">若 2/27 願加班</button>
+          <button type="button" data-preset="EMPTY" class="preset-btn">清空重排</button>
+        </div>
+        <div class="group">
+          <span class="muted">單看診所：</span>
+          <button type="button" data-filter="ALL" class="filter-btn">全部</button>
+          <button type="button" data-filter="君悅" class="filter-btn">君悅</button>
+          <button type="button" data-filter="欣樂" class="filter-btn">欣樂</button>
+          <button type="button" data-filter="柏亞" class="filter-btn">柏亞</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom:6px">
+        <h2>三家診所 1～3 月週六間隔（即時重算）</h2>
+        <span class="muted">柏亞看相鄰間隔（目標 4 週）；君悅／欣樂同時看相鄰與同批隔一診回診</span>
+      </div>
+      <div id="timeline"></div>
+    </div>
+
+    <div id="mainArea" class="wrap" style="gap:16px"></div>
+  </div>
+
+  <script>
+    const STORE_KEY = "ortho_dual_planner_2027_v3";
+    const TIMES = {
+      sat_am: { "君悅": "09:00–12:00", "欣樂": "09:30–12:00" },
+      sat_pm: { "欣樂": "14:30–17:30", "柏亞": "14:30–17:30" },
+      wd_pm:  { "君悅": "14:30–17:30", "柏亞": "14:30–17:30" }
+    };
+    const JAN_FIXED = {
+      "2027-01-02": { mode: "holiday", label: "元旦連假休" },
+      "2027-01-09": { mode: "open", am: "君悅", pm: "欣樂", amSub: "已約7人", pmSub: "已約12人・88%" },
+      "2027-01-16": { mode: "leave", label: "休假" },
+      "2027-01-23": { mode: "open", am: "欣樂", pm: "柏亞", amSub: "已約5人", pmSub: "已約12人" },
+      "2027-01-30": { mode: "open", am: "君悅", pm: null, amSub: "已開診" }
+    };
+    const JAN_DAYS = {
+      "2027-01-01": { t: "off", l: "元旦休診" }, "2027-01-03": { t: "off", l: "元旦連假" },
+      "2027-01-06": { t: "work", l: "君悅 午・晚" },
+      "2027-01-10": { t: "trip", l: "休假" }, "2027-01-11": { t: "trip", l: "休假" },
+      "2027-01-12": { t: "trip", l: "休假・欣樂休" }, "2027-01-13": { t: "trip", l: "休假・君悅休" },
+      "2027-01-14": { t: "trip", l: "休假・柏亞休" }, "2027-01-15": { t: "trip", l: "休假・欣樂休" },
+      "2027-01-17": { t: "trip", l: "休假" }, "2027-01-18": { t: "trip", l: "休假" }
+    };
+    const HOL_DAYS = {
+      "2027-02-04": "小年夜", "2027-02-05": "除夕", "2027-02-06": "大年初一",
+      "2027-02-07": "初二", "2027-02-08": "初三", "2027-02-09": "春節補假",
+      "2027-02-10": "春節補假", "2027-02-27": "228 連假", "2027-02-28": "和平紀念日", "2027-03-01": "228 補假"
+    };
+    const HOL_SATS = { "2027-02-06": "大年初一", "2027-02-27": "228 連假" };
+    const EDIT_SATS = ["2027-02-06","2027-02-13","2027-02-20","2027-02-27","2027-03-06","2027-03-13","2027-03-20","2027-03-27"];
+    const ALL_SATS = ["2027-01-02","2027-01-09","2027-01-16","2027-01-23","2027-01-30", ...EDIT_SATS];
+    const FIXED_WD = {
+      2: { label: "欣樂 晚", c: "欣樂", dot: "dot-xl" },
+      3: { label: "君悅 晚", c: "君悅", dot: "dot-jy" },
+      4: { label: "柏亞 晚", c: "柏亞", dot: "dot-by" },
+      5: { label: "欣樂 午晚", c: "欣樂", dot: "dot-xl" }
+    };
+    const CLS = { "君悅": "chip-jy", "欣樂": "chip-xl", "柏亞": "chip-by" };
+    const CYCLE_AM = ["君悅", "欣樂", null];
+    const CYCLE_PM = ["欣樂", "柏亞", null];
+
+    const PRESETS = {
+      B: {
+        "2027-02-06": { mode: "holiday", am: null, pm: null },
+        "2027-02-13": { mode: "open", am: "君悅", pm: "欣樂" },
+        "2027-02-20": { mode: "open", am: "欣樂", pm: "柏亞" },
+        "2027-02-27": { mode: "holiday", am: null, pm: null },
+        "2027-03-06": { mode: "open", am: "君悅", pm: "欣樂" },
+        "2027-03-13": { mode: "open", am: null, pm: null },
+        "2027-03-20": { mode: "open", am: "欣樂", pm: "柏亞" },
+        "2027-03-27": { mode: "open", am: "君悅", pm: null }
+      },
+      C: {
+        "2027-02-06": { mode: "holiday", am: null, pm: null },
+        "2027-02-13": { mode: "open", am: "君悅", pm: "欣樂" },
+        "2027-02-20": { mode: "open", am: "君悅", pm: "柏亞" },
+        "2027-02-27": { mode: "holiday", am: null, pm: null },
+        "2027-03-06": { mode: "open", am: "欣樂", pm: null },
+        "2027-03-13": { mode: "open", am: "君悅", pm: "欣樂" },
+        "2027-03-20": { mode: "open", am: "君悅", pm: "柏亞" },
+        "2027-03-27": { mode: "open", am: null, pm: null }
+      },
+      A: {
+        "2027-02-06": { mode: "holiday", am: null, pm: null },
+        "2027-02-13": { mode: "open", am: "君悅", pm: "欣樂" },
+        "2027-02-20": { mode: "open", am: "欣樂", pm: "柏亞" },
+        "2027-02-27": { mode: "open", am: "君悅", pm: null },
+        "2027-03-06": { mode: "open", am: null, pm: null },
+        "2027-03-13": { mode: "open", am: "君悅", pm: "欣樂" },
+        "2027-03-20": { mode: "open", am: "欣樂", pm: "柏亞" },
+        "2027-03-27": { mode: "open", am: "君悅", pm: null }
+      },
+      EMPTY: {
+        "2027-02-06": { mode: "holiday", am: null, pm: null },
+        "2027-02-13": { mode: "open", am: null, pm: null },
+        "2027-02-20": { mode: "open", am: null, pm: null },
+        "2027-02-27": { mode: "holiday", am: null, pm: null },
+        "2027-03-06": { mode: "open", am: null, pm: null },
+        "2027-03-13": { mode: "open", am: null, pm: null },
+        "2027-03-20": { mode: "open", am: null, pm: null },
+        "2027-03-27": { mode: "open", am: null, pm: null }
+      }
+    };
+
+    function clone(o) { return JSON.parse(JSON.stringify(o)); }
+    function loadSaved() {
+      try { const r = localStorage.getItem(STORE_KEY); if (r) { const p = JSON.parse(r); if (p && p.sched) return p; } } catch (_) {}
+      return { sched: clone(PRESETS.B), wdLeave: {}, wdExtra: {} };
+    }
+    function save() {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify({ sched: state.sched, wdLeave: state.wdLeave, wdExtra: state.wdExtra })); } catch (_) {}
+    }
+
+    const sv = loadSaved();
+    let state = { view: "cal", lastView: "cal", sched: sv.sched, wdLeave: sv.wdLeave || {}, wdExtra: sv.wdExtra || {}, preset: "B", filter: "ALL", notice: "" };
+    function pad(n) { return String(n).padStart(2, "0"); }
+    function md(iso) { const [,m,d] = iso.split("-"); return `${+m}/${+d}`; }
+    function wdName(iso) { return "日一二三四五六"[new Date(iso+"T00:00:00").getDay()]; }
+    function wdiff(a, b) { return Math.round((new Date(b+"T00:00:00") - new Date(a+"T00:00:00")) / 604800000); }
+    function getE(iso) { return JAN_FIXED[iso] || state.sched[iso]; }
+
+    function calc() {
+      const visits = { "君悅": [], "欣樂": [], "柏亞": [] };
+      const slot = {};
+      ALL_SATS.forEach(iso => {
+        const e = getE(iso);
+        if (!e || e.mode !== "open") return;
+        [["am","早"], ["pm","午"]].forEach(([p, pl]) => {
+          const c = e[p];
+          if (!c) return;
+          const list = visits[c];
+          const p1 = list.length >= 1 ? list[list.length - 1] : null;
+          const p2 = list.length >= 2 ? list[list.length - 2] : null;
+          const g1 = p1 ? wdiff(p1.iso, iso) : null;
+          const g2 = p2 ? wdiff(p2.iso, iso) : null;
+          let txt = "", warn = false;
+          if (c === "柏亞" && g1 !== null) { txt = `隔 ${g1} 週`; warn = g1 <= 2 || g1 >= 6; }
+          else if (c !== "柏亞") {
+            if (g1 === 0) { txt = "同天連診"; warn = true; }
+            else if (g2 !== null) { txt = g1 === 1 ? `連週・批 ${g2} 週` : `回診 ${g2} 週`; warn = g1 === 1 || g2 >= 6; }
+            else if (g1 !== null) { txt = `距前 ${g1} 週`; warn = g1 === 1; }
+          }
+          const r = { iso, p, pl, g1, g2, txt, warn };
+          list.push(r);
+          slot[`${iso}|${p}`] = r;
+        });
+      });
+      return { visits, slot };
+    }
+
+    function mCount(m) {
+      const pref = `2027-0${m}-`;
+      const res = { "君悅": { t: 0, am: 0, pm: 0 }, "欣樂": { t: 0, am: 0, pm: 0 }, "柏亞": { t: 0, am: 0, pm: 0 }, exJy: 0, exBy: 0 };
+      ALL_SATS.filter(x => x.startsWith(pref)).forEach(iso => {
+        const e = getE(iso);
+        if (!e || e.mode !== "open") return;
+        if (e.am) { res[e.am].t++; res[e.am].am++; }
+        if (e.pm) { res[e.pm].t++; res[e.pm].pm++; }
+      });
+      Object.entries(state.wdExtra).forEach(([iso, cl]) => {
+        if (iso.startsWith(pref)) { if (cl === "君悅") res.exJy++; if (cl === "柏亞") res.exBy++; }
+      });
+      return res;
+    }
+
+    function pendingEvents() {
+      const evs = [];
+      EDIT_SATS.forEach(iso => {
+        const e = state.sched[iso];
+        if (!e || e.mode !== "open") return;
+        if (e.am) evs.push({ iso, time: TIMES.sat_am[e.am], clinic: e.am, kind: "週六早" });
+        if (e.pm) evs.push({ iso, time: TIMES.sat_pm[e.pm], clinic: e.pm, kind: "週六午" });
+      });
+      Object.entries(state.wdExtra).forEach(([iso, clinic]) => {
+        if (clinic) evs.push({ iso, time: TIMES.wd_pm[clinic], clinic, kind: "平日下午加診" });
+      });
+      evs.sort((a, b) => (a.iso + a.time).localeCompare(b.iso + b.time));
+      return evs;
+    }
+
+    function badgesHtml(m) {
+      if (m === 1) return `<span class="badge" style="border:1px solid var(--line);color:var(--muted)">已定案（基準）</span>`;
+      const cnt = mCount(m);
+      const mk = (name, d, target, exact) => {
+        const ok = exact ? d.t === target : d.t >= target;
+        const det = name === "欣樂" && d.t > 0 ? `（${d.am ? d.am+'早' : ''}${d.pm ? d.pm+'午' : ''}）` : "";
+        return `<span class="badge ${ok ? 'badge-ok' : 'badge-wn'}">${name} ${d.t}/${target}${exact ? '' : '+'}${det}</span>`;
+      };
+      const ex = [];
+      if (cnt.exJy) ex.push(`<span class="badge chip-jy">週三午加君悅 ×${cnt.exJy}</span>`);
+      if (cnt.exBy) ex.push(`<span class="badge chip-by">週四午加柏亞 ×${cnt.exBy}</span>`);
+      return `<div class="group">${mk("君悅", cnt["君悅"], 2, true)}${mk("欣樂", cnt["欣樂"], 2, true)}${mk("柏亞", cnt["柏亞"], 1, false)}${ex.join("")}</div>`;
+    }
+
+    function renderTimeline(visits) {
+      document.getElementById("timeline").innerHTML = [["君悅","每月 2 早"], ["欣樂","每月 2 診"], ["柏亞","每月 ≥1 午"]].map(([c, rule]) => {
+        const list = visits[c];
+        const dim = state.filter !== "ALL" && state.filter !== c ? "dim" : "";
+        const chain = list.map((it, idx) => {
+          const pill = `<span class="pill ${CLS[c]}" style="${it.iso.startsWith('2027-01-')?'opacity:0.75':''}">${md(it.iso)}${c==="欣樂"?it.pl:""}</span>`;
+          if (idx === 0) return pill;
+          const bad = c === "柏亞" ? (it.g1 <= 2 || it.g1 >= 6) : (it.g1 <= 1);
+          const batch = c !== "柏亞" && it.g2 !== null ? `<span class="${it.g2 >= 6 ? 'warn-txt' : 'muted'}">(批${it.g2}週)</span>` : "";
+          return `<span class="${bad ? 'warn-txt' : 'muted'}">─${it.g1}週→</span>${pill}${batch}`;
+        }).join(" ");
+        return `<div class="timeline-row ${dim}">
+          <span class="pill ${CLS[c]}" style="min-width:52px;text-align:center">${c}</span>
+          <span class="muted" style="min-width:66px">${rule}</span>
+          <div class="group">${chain || '<span class="muted">尚未排班</span>'}</div>
+        </div>`;
+      }).join("");
+    }
+
+    function satSlotButtons(iso, e, slot, isJan) {
+      if (isJan) {
+        if (e.mode === "holiday") return `<div class="chip-off ${state.filter!=='ALL'?'dim':''}">${e.label}</div>`;
+        if (e.mode === "leave") return `<div class="chip-tr ${state.filter!=='ALL'?'dim':''}">${e.label}</div>`;
+        const show = (pl, v, sub) => !v
+          ? `<div class="slot chip-rest ${state.filter!=='ALL'?'dim':''}"><span>${pl} 休</span></div>`
+          : `<div class="slot ${CLS[v]} ${state.filter!=='ALL'&&state.filter!==v?'dim':''} ${state.filter===v?'hi':''}"><span>${pl} ${v}</span><span style="font-weight:400;opacity:0.85">${sub||''}</span></div>`;
+        return show("早", e.am, e.amSub) + show("午", e.pm, e.pmSub);
+      }
+      if (e.mode === "holiday") return `<div class="chip-off ${state.filter!=='ALL'?'dim':''}">🔒 ${HOL_SATS[iso]}（預設休）</div>`;
+      if (e.mode === "leave") return `<div class="chip-tr ${state.filter!=='ALL'?'dim':''}">醫師請假</div>`;
+      const mk = (p, pl) => {
+        const v = e[p], info = slot[`${iso}|${p}`];
+        const dim = state.filter !== "ALL" && (!v || state.filter !== v) ? "dim" : "";
+        const hi = v && state.filter === v ? "hi" : "";
+        const right = v && info && info.txt ? `<span class="${info.warn ? 'warn-txt' : ''}" style="font-weight:${info.warn?700:400};opacity:0.9">${info.txt}</span>` : `<span style="font-weight:400;opacity:0.6">點切換</span>`;
+        return `<button type="button" data-act="cycle" data-iso="${iso}" data-p="${p}" class="slot ${v ? CLS[v] : 'chip-rest'} ${dim} ${hi}"><span>${pl} ${v || '休息'}</span>${right}</button>`;
+      };
+      return mk("am", "早") + mk("pm", "午");
+    }
+
+    function satHeaderAction(iso, e, isJan) {
+      if (isJan) return "";
+      const isHol = Boolean(HOL_SATS[iso]);
+      if (e.mode === "holiday") return `<button type="button" data-act="hol" data-iso="${iso}" class="btn-link" style="color:var(--off-fg)">解鎖排班</button>`;
+      if (e.mode === "leave") return `<button type="button" data-act="leave" data-iso="${iso}" class="btn-link" style="color:var(--tr-fg)">取消請假</button>`;
+      if (isHol) return `<button type="button" data-act="hol" data-iso="${iso}" class="btn-link" style="color:var(--off-fg)">鎖回放假</button>`;
+      return `<button type="button" data-act="leave" data-iso="${iso}" class="btn-link muted">請假</button>`;
+    }
+
+    function renderSatView(slot) {
+      return `<div class="sat-grid">${[1,2,3].map(m => {
+        const isJan = m === 1;
+        const cards = ALL_SATS.filter(x => x.startsWith(`2027-0${m}-`)).map(iso => {
+          const e = getE(iso);
+          const cls = e.mode === "holiday" ? "hol" : (e.mode === "leave" ? "trip" : "");
+          return `<div class="sat-day ${cls}">
+            <div class="day-head" style="margin-bottom:0"><span>${md(iso)}（六）${iso==="2027-03-27"?' <span class="muted" style="font-weight:400">下週清明</span>':''}</span>${satHeaderAction(iso, e, isJan)}</div>
+            <div>${satSlotButtons(iso, e, slot, isJan)}</div>
+          </div>`;
+        }).join("");
+        return `<div class="card" style="display:flex;flex-direction:column;gap:10px">
+          <div class="row"><h2>2027 年 ${m} 月</h2></div>
+          <div>${badgesHtml(m)}</div>
+          <div style="display:flex;flex-direction:column;gap:8px">${cards}</div>
+        </div>`;
+      }).join("")}</div>`;
+    }
+
+    function renderMonthCal(year, month, slot) {
+      const isJan = month === 1;
+      const first = new Date(year, month - 1, 1);
+      const last = new Date(year, month, 0).getDate();
+      const offset = (first.getDay() + 6) % 7;
+      const cells = Math.ceil((offset + last) / 7) * 7;
+      const wds = ["一","二", isJan ? "三" : "三（可加午君悅）", isJan ? "四" : "四（可加午柏亞）", "五", isJan ? "六（已固定）" : "六（點方塊切換）", "日"];
+      let html = `<table><thead><tr>${wds.map((w,i)=>`<th class="${i===5?'sat':(i===2||i===3?'wd-ex':'')}">${w}</th>`).join("")}</tr></thead><tbody>`;
+
+      for (let i = 0; i < cells; i++) {
+        if (i % 7 === 0) html += "<tr>";
+        const d = i - offset + 1, col = i % 7;
+        if (d < 1 || d > last) {
+          html += `<td class="${col===5?'sat':''}" style="opacity:0.25"></td>`;
+        } else {
+          const iso = `${year}-${pad(month)}-${pad(d)}`;
+          const isSat = col === 5, e = isSat ? getE(iso) : null;
+          const jd = isJan ? JAN_DAYS[iso] : null, hol = !isJan ? HOL_DAYS[iso] : null;
+          const wdOff = !isJan && !isSat && Boolean(state.wdLeave[iso]);
+          const extra = !isJan ? state.wdExtra[iso] : null;
+
+          let tdCls = "";
+          if (isSat) tdCls = e && e.mode === "holiday" ? "sat hol" : (e && e.mode === "leave" ? "sat trip" : "sat");
+          else if ((jd && jd.t === "trip") || wdOff) tdCls = "trip";
+          else if ((jd && jd.t === "off") || hol) tdCls = "hol";
+
+          let act = "", body = "";
+          if (isSat && e) {
+            act = satHeaderAction(iso, e, isJan);
+            body = satSlotButtons(iso, e, slot, isJan);
+          } else if (jd) {
+            if (jd.t === "trip") body = `<div class="chip-tr" style="font-size:12px;padding:4px">${jd.l}</div>`;
+            else if (jd.t === "off") body = `<div class="chip-off" style="font-size:12px;padding:4px">${jd.l}</div>`;
+            else body = `<div class="chip-jy" style="font-size:12px;padding:4px;border-radius:6px;font-weight:600;text-align:center">${jd.l}</div>`;
+          } else if (hol) {
+            body = `<div class="chip-off" style="font-size:12px;padding:4px">${hol}</div>`;
+          } else if (!isJan && col < 5) {
+            const fw = FIXED_WD[col + 1];
+            const isWed = col === 2, isThu = col === 3;
+            if (wdOff) {
+              body = `<button type="button" data-act="wd-leave" data-iso="${iso}" class="chip-tr" style="width:100%;font-size:12px;padding:4px">請假休診</button>`;
+            } else if (isWed || isThu) {
+              const exClinic = isWed ? "君悅" : "柏亞";
+              const exCls = extra ? CLS[exClinic] : "chip-rest";
+              const dim = state.filter !== "ALL" && state.filter !== exClinic ? "dim" : "";
+              body = `<button type="button" data-act="extra" data-iso="${iso}" data-clinic="${exClinic}" class="ex-btn ${exCls} ${dim}">${extra ? `✓ 午${exClinic} 14:30` : `＋ 午加${exClinic}`}</button>
+                      <button type="button" data-act="wd-leave" data-iso="${iso}" class="wd-btn ${dim}"><span class="dot ${fw.dot}"></span>${fw.label}</button>`;
+            } else if (fw) {
+              const dim = state.filter !== "ALL" && state.filter !== fw.c ? "dim" : "";
+              body = `<button type="button" data-act="wd-leave" data-iso="${iso}" class="wd-btn ${dim}"><span class="dot ${fw.dot}"></span>${fw.label}</button>`;
+            } else {
+              body = `<button type="button" data-act="wd-leave" data-iso="${iso}" class="wd-btn" style="opacity:0.45">點標請假</button>`;
+            }
+          } else if (isJan && FIXED_WD[col + 1]) {
+            const fw = FIXED_WD[col + 1];
+            body = `<div class="muted"><span class="dot ${fw.dot}"></span>${fw.label}</div>`;
+          }
+
+          const dStyle = (hol || (jd && jd.t === "off")) ? "color:var(--off-fg)" : (((jd && jd.t === "trip") || wdOff) ? "color:var(--tr-fg)" : "");
+          html += `<td class="${tdCls}"><div class="day-head"><span style="${dStyle}">${month}/${d}${iso==="2027-03-27"?' <span class="muted" style="font-weight:400">下週清明</span>':''}</span>${act}</div>${body}</td>`;
+        }
+        if (i % 7 === 6) html += "</tr>";
+      }
+      html += "</tbody></table>";
+      return `<section class="card"><div class="row"><h2>${year} 年 ${month} 月</h2>${badgesHtml(month)}</div><div class="table-wrap">${html}</div></section>`;
+    }
+
+    function exportTxt() {
+      const evs = pendingEvents();
+      const lines = ["【待寫入 Google 日曆之排班清單（2027 年 2～3 月）】"];
+      evs.forEach(ev => lines.push(`・${md(ev.iso)}（${wdName(ev.iso)}）${ev.time}　${ev.clinic}（${ev.kind}）`));
+      const leaves = [...EDIT_SATS.filter(x => state.sched[x].mode === "leave"), ...Object.keys(state.wdLeave).filter(k => state.wdLeave[k]).sort()];
+      if (leaves.length) lines.push(`・已標記請假：${leaves.map(x => `${md(x)}（${wdName(x)}）`).join("、")}`);
+      return lines.join("\n");
+    }
+
+    function renderSendView() {
+      const evs = pendingEvents();
+      const satEvs = evs.filter(x => x.kind.startsWith("週六"));
+      const wdEvs = evs.filter(x => !x.kind.startsWith("週六"));
+      const leaves = [...EDIT_SATS.filter(x => state.sched[x].mode === "leave"), ...Object.keys(state.wdLeave).filter(k => state.wdLeave[k]).sort()];
+      const listHtml = list => list.length
+        ? list.map(ev => `<div class="ev-row"><strong>${md(ev.iso)}（${wdName(ev.iso)}）</strong><span class="muted">${ev.time}</span><span class="pill ${CLS[ev.clinic]}">${ev.clinic}</span></div>`).join("")
+        : `<div class="muted">目前沒有</div>`;
+
+      return `<section class="card" style="display:flex;flex-direction:column;gap:14px">
+        <div class="row">
+          <div>
+            <h2>確認發送到 Google 日曆（共 ${evs.length} 筆）</h2>
+            <div class="muted">目前為預覽模式；接上醫師網頁後，按「確認發送」就會直接把這些排班寫入 Google 日曆，不動您的私人行程</div>
+          </div>
+          <div class="group">
+            <button type="button" data-act="back">← 返回排班</button>
+            <button type="button" data-act="confirm-send" class="btn-primary">確認送出（模擬＋複製文字）</button>
+          </div>
+        </div>
+        ${state.notice ? `<div class="chip-by" style="padding:10px;border-radius:10px;font-weight:600">${state.notice}</div>` : ''}
+        <div class="two-col">
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div class="muted" style="font-weight:600">週六門診（${satEvs.length} 筆）</div>
+            ${listHtml(satEvs)}
+          </div>
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <div class="muted" style="font-weight:600">週三／週四下午加診 14:30–17:30（${wdEvs.length} 筆）</div>
+              ${listHtml(wdEvs)}
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <div class="muted" style="font-weight:600">已標記請假（不寫入上班）</div>
+              <div class="ev-row"><span>${leaves.length ? leaves.map(x => `${md(x)}（${wdName(x)}）`).join("、") : "無"}</span></div>
+            </div>
+          </div>
+        </div>
+      </section>`;
+    }
+
+    function render() {
+      const { visits, slot } = calc();
+      const evCount = pendingEvents().length;
+      document.querySelectorAll("#viewSwitch button").forEach(b => b.classList.toggle("on", state.view === b.dataset.view));
+      document.querySelectorAll(".preset-btn").forEach(b => b.classList.toggle("btn-active", state.preset === b.dataset.preset));
+      document.querySelectorAll(".filter-btn").forEach(b => b.classList.toggle("btn-active", state.filter === b.dataset.filter));
+      document.getElementById("sendBtn").textContent = state.view === "send" ? "← 返回排班" : `發送至 Google 日曆 (${evCount})`;
+      renderTimeline(visits);
+      const area = document.getElementById("mainArea");
+      area.innerHTML = state.view === "send"
+        ? renderSendView()
+        : (state.view === "sat"
+          ? renderSatView(slot)
+          : renderMonthCal(2027, 1, slot) + renderMonthCal(2027, 2, slot) + renderMonthCal(2027, 3, slot));
+    }
+
+    document.getElementById("viewSwitch").addEventListener("click", e => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      state.view = b.dataset.view;
+      state.lastView = state.view;
+      state.notice = "";
+      render();
+    });
+
+    document.getElementById("sendBtn").addEventListener("click", () => {
+      state.notice = "";
+      if (state.view === "send") state.view = state.lastView || "cal";
+      else { state.lastView = state.view; state.view = "send"; }
+      render();
+    });
+
+    document.getElementById("mainArea").addEventListener("click", async e => {
+      const btn = e.target.closest("[data-act]");
+      if (!btn) return;
+      const act = btn.dataset.act, iso = btn.dataset.iso;
+      if (act === "back") { state.view = state.lastView || "cal"; state.notice = ""; }
+      else if (act === "confirm-send") {
+        try { await navigator.clipboard.writeText(exportTxt()); } catch (_) {}
+        state.notice = "✓ 模擬發送完成，清單文字也已複製到剪貼簿！（接上醫師網頁後就會直接寫入您的 Google 日曆）";
+      } else if (act === "extra") {
+        const cl = btn.dataset.clinic;
+        if (state.wdExtra[iso]) delete state.wdExtra[iso];
+        else { state.wdExtra[iso] = cl; delete state.wdLeave[iso]; }
+      } else if (act === "wd-leave") {
+        if (state.wdLeave[iso]) delete state.wdLeave[iso];
+        else { state.wdLeave[iso] = true; delete state.wdExtra[iso]; }
+      } else {
+        const cur = state.sched[iso];
+        if (act === "cycle") {
+          const p = btn.dataset.p, arr = p === "am" ? CYCLE_AM : CYCLE_PM;
+          cur[p] = arr[(arr.indexOf(cur[p]) + 1) % arr.length];
+        } else if (act === "hol") {
+          cur.mode = cur.mode === "holiday" ? "open" : "holiday";
+          if (cur.mode === "holiday") { cur.am = null; cur.pm = null; }
+        } else if (act === "leave") {
+          cur.mode = cur.mode === "leave" ? "open" : "leave";
+          if (cur.mode === "leave") { cur.am = null; cur.pm = null; }
+        }
+        state.preset = null;
+      }
+      save();
+      render();
+    });
+
+    document.querySelectorAll(".preset-btn").forEach(b => b.addEventListener("click", () => {
+      state.sched = clone(PRESETS[b.dataset.preset]);
+      state.wdExtra = {};
+      state.wdLeave = {};
+      state.preset = b.dataset.preset;
+      state.notice = "";
+      if (state.view === "send") state.view = state.lastView || "cal";
+      save();
+      render();
+    }));
+
+    document.querySelectorAll(".filter-btn").forEach(b => b.addEventListener("click", () => {
+      state.filter = b.dataset.filter;
+      render();
+    }));
+
+    render();
+  </script>
+</body>
+</html>
