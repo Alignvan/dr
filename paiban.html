@@ -4,7 +4,7 @@
   <meta name="robots" content="noindex">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>2027 年 1～7 月互動排班預排（含加診與發送預覽）</title>
+  <title>2027 年 1～7 月互動排班預排</title>
   <style>
     :root {
       --bg: #f5f5f7; --card: #ffffff; --fg: #1d1d1f; --muted: #6e6e73; --line: #e5e5ea;
@@ -44,6 +44,8 @@
     .divider { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
     button { font: inherit; font-size: 13px; border-radius: 8px; padding: 6px 11px; border: 1px solid var(--line); background: transparent; color: var(--fg); cursor: pointer; }
     button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+    button:disabled:active { transform: none; }
     .btn-primary { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); font-weight: 600; }
     .btn-active { border-color: var(--primary); background: rgba(0,113,227,0.12); font-weight: 600; }
     .seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); gap: 3px; }
@@ -128,7 +130,16 @@
     .g-opts button small { font-size: 11px; font-weight: 400; opacity: 0.8; }
     .g-opts button.on { box-shadow: 0 0 0 2.5px var(--fg); }
     .g-wide { width: 100%; padding: 11px; font-size: 14px; font-weight: 600; }
-    .ev-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); font-size: 13px; }
+    .ev-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 8px; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); font-size: 13px; }
+    .line-opt { display: flex; gap: 10px; align-items: center; padding: 11px 12px; border: 1.5px solid var(--line); border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; background: var(--bg); }
+    .line-opt.on { border-color: var(--primary); background: rgba(0,113,227,0.1); }
+    .line-opt.off { opacity: 0.45; cursor: not-allowed; }
+    .send-go { width: 100%; padding: 12px; font-size: 15px; font-weight: 700; }
+    .send-head-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+    @media (max-width: 700px) {
+      .send-head-btns { width: 100%; }
+      .send-head-btns button { flex: 1; padding: 10px 8px; font-size: 14px; }
+    }
   </style>
 </head>
 <body>
@@ -136,8 +147,8 @@
     <div class="card sticky">
       <div class="row">
         <div>
-          <h1>2027 年 1～7 月互動排班預排（含加診與發送預覽）</h1>
-          <div class="muted">自動預排只是建議；週六點一下才算確定（✓），再點換診所，只有確定的會送出；週三可加午君悅、週四可加午柏亞（14:30–17:30）；排完按發送預覽核對</div>
+          <h1>2027 年 1～7 月互動排班預排</h1>
+          <div class="muted">自動預排只是建議；週六點一下才算確定（✓），再點換診所，只有確定的會送出；週三可加午君悅、週四可加午柏亞（14:30–17:30）</div>
         </div>
         <div class="group">
           <div class="seg" id="viewSwitch">
@@ -186,7 +197,7 @@
 
   <script>
     // GitHub 讓手機留舊網頁最多 10 分鐘 → 打開時偷看最新版，版本不同就換新（改網頁時 VER 要改）
-    const VER = '2026-12-20p';
+    const VER = '2026-12-20q';
     fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
       const m = t.match(/const VER = '([^']+)'/);
       if (m && m[1] !== VER) { const u = new URL(location.href); if (u.searchParams.get('v') !== m[1]) { u.searchParams.set('v', m[1]); location.replace(u); } }
@@ -647,15 +658,15 @@
       const a = ASSIST.find(x => x.id === L.who);
       if (L.text === null) L.text = lineText(a, L.all || a.test);
       const sentN = a.test ? 0 : pendingEvents().filter(ev => ev.clinic === a.clinic).length - lineEvents(a, false).length;
-      const radios = ASSIST.map(x => `<label style="display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:9px;${x.off ? 'opacity:.45' : ''}"><input type="radio" name="lw" data-act="line-who" data-id="${x.id}" ${x.id === L.who ? 'checked' : ''} ${x.off ? 'disabled' : ''}>${x.label}${x.off ? `<span class="muted">（${x.off}）</span>` : ''}</label>`).join("");
+      const radios = ASSIST.map(x => `<label class="line-opt ${x.id === L.who ? 'on' : ''} ${x.off ? 'off' : ''}"><input type="radio" name="lw" data-act="line-who" data-id="${x.id}" ${x.id === L.who ? 'checked' : ''} ${x.off ? 'disabled' : ''}><span>${x.label}${x.off ? `<span class="muted">（${x.off}）</span>` : ''}</span></label>`).join("");
       return `<section class="card" style="display:flex;flex-direction:column;gap:12px">
         <div class="row"><h2>發送給助理（LINE 謝醫師Ai）</h2><button type="button" data-act="back">← 返回排班</button></div>
         <div class="muted">只會傳您點過確定（✓）的診；內容可以先改，按「確定傳出」才會排進去。平日 9:00～21:00、週六日 9:00～17:00 才傳，半夜按的會等到早上 9 點。</div>
-        <div style="display:flex;flex-direction:column;gap:6px">${radios}</div>
+        <div style="display:flex;flex-direction:column;gap:8px">${radios}</div>
         ${sentN > 0 ? `<label class="muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-act="line-all" ${L.all ? 'checked' : ''}>已經傳過的 ${sentN} 診也一起寫進去</label>` : ''}
         ${L.text ? `<textarea id="lineTxt" rows="10" style="width:100%;box-sizing:border-box;font-size:15px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg)">${L.text.replace(/</g, "&lt;")}</textarea>
         <div class="muted">${a.test ? "測試：傳給您自己，不管時段、馬上傳；不會記成已傳。" : sendWindowNote()}</div>
-        <button type="button" class="btn-primary" data-act="line-go">${a.test ? "確定傳給我自己" : "確定傳出給 " + a.label}</button>`
+        <button type="button" class="btn-primary send-go" data-act="line-go">${a.test ? "確定傳給我自己" : "確定傳出給 " + a.label}</button>`
         : `<div class="ev-row">${a.clinic}目前沒有${sentN ? "還沒傳過的" : ""}確定的診（先在月曆上點確定 ✓）</div>`}
         ${L.msg ? `<div class="chip-by" style="padding:10px;border-radius:10px;font-weight:600">${L.msg}</div>` : ''}
       </section>`;
@@ -740,7 +751,7 @@
             <h2>確認發送到 Google 日曆（共 ${evs.length} 筆）</h2>
             <div class="muted">只寫您點過確定（✓）的診；只會新增或刪掉這個網頁自己建的行程，您原本的行程、私人行程一律不動</div>
           </div>
-          <div class="group">
+          <div class="send-head-btns">
             <button type="button" data-act="back">← 返回排班</button>
             <button type="button" data-act="confirm-send" class="btn-primary" ${state.cal && state.cal.st === "ready" && (state.cal.res.add.length || state.cal.res.del.length) ? "" : "disabled"}>確認寫入 Google 日曆</button>
           </div>
