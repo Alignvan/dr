@@ -4,7 +4,7 @@
   <meta name="robots" content="noindex">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>2027 年 1～3 月互動排班預排（含加診與發送預覽）</title>
+  <title>2027 年 1～7 月互動排班預排（含加診與發送預覽）</title>
   <style>
     :root {
       --bg: #f5f5f7; --card: #ffffff; --fg: #1d1d1f; --muted: #6e6e73; --line: #e5e5ea;
@@ -103,6 +103,8 @@
     .g-num { font-size: 12px; font-weight: 700; }
     .g-bar { font-size: 10.5px; font-weight: 700; padding: 2px 1px; border-radius: 3px; white-space: nowrap; overflow: hidden; line-height: 1.25; letter-spacing: -0.3px; }
     .g-blank { visibility: hidden; }
+    .g-lu { margin-left: 3px; padding: 0 4px; border-radius: 4px; font-size: 10px; background: var(--xl-bg); color: var(--xl-fg); border: 1px solid var(--xl-bd); }
+    .g-luhint { font-size: 13px; font-weight: 600; color: var(--xl-fg); }
     .g-cell.nar .g-bar { font-size: 9px; letter-spacing: -0.5px; padding: 2px 0; }
     .g-tap { width: 100%; min-height: 36px; padding: 4px 2px; font-size: 14px; font-weight: 700; border-radius: 6px; margin: 1px 0; }
     .g-warn { box-shadow: inset 0 0 0 1.5px var(--off-fg); }
@@ -122,7 +124,7 @@
     <div class="card sticky">
       <div class="row">
         <div>
-          <h1>2027 年 1～3 月互動排班預排（含加診與發送預覽）</h1>
+          <h1>2027 年 1～7 月互動排班預排（含加診與發送預覽）</h1>
           <div class="muted">週六在月曆上直接點早／午換診所，點日子看那天的按鈕；週三可加午君悅、週四可加午柏亞（14:30–17:30）；排完按發送預覽核對</div>
         </div>
         <div class="group">
@@ -137,9 +139,8 @@
       <div class="row divider">
         <div class="group">
           <span class="muted">套用草稿：</span>
-          <button type="button" data-preset="B" class="preset-btn">建議（2/27 休・3/6 補君悅）</button>
-          <button type="button" data-preset="C" class="preset-btn">備選（2/27 休・2 月君悅 2 天）</button>
-          <button type="button" data-preset="A" class="preset-btn">若 2/27 願加班</button>
+          <button type="button" data-preset="A" class="preset-btn">建議 1：間隔最平均</button>
+          <button type="button" data-preset="B" class="preset-btn">建議 2：少上幾個週六</button>
           <button type="button" data-preset="EMPTY" class="preset-btn">清空重排</button>
         </div>
         <div class="group">
@@ -154,7 +155,7 @@
 
     <div class="card">
       <div class="row" style="margin-bottom:6px">
-        <h2>三家診所 1～3 月週六間隔（即時重算）</h2>
+        <h2>三家診所 1～7 月週六間隔（即時重算）</h2>
         <span class="muted">柏亞看相鄰間隔（目標 4 週）；君悅／欣樂同時看相鄰與同批隔一診回診</span>
       </div>
       <div id="timeline"></div>
@@ -165,7 +166,7 @@
 
   <script>
     // GitHub 讓手機留舊網頁最多 10 分鐘 → 打開時偷看最新版，版本不同就換新（改網頁時 VER 要改）
-    const VER = '2026-12-20e';
+    const VER = '2026-12-20f';
     fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
       const m = t.match(/const VER = '([^']+)'/);
       if (m && m[1] !== VER) { const u = new URL(location.href); if (u.searchParams.get('v') !== m[1]) { u.searchParams.set('v', m[1]); location.replace(u); } }
@@ -191,14 +192,22 @@
       "2027-01-14": { t: "trip", l: "休假・柏亞休" }, "2027-01-15": { t: "trip", l: "休假・欣樂休" },
       "2027-01-17": { t: "trip", l: "休假" }, "2027-01-18": { t: "trip", l: "休假" }
     };
+    // 4～7 月連假：Claude 照放假規則算的（2026-12-20，政府正式行事曆公布後再對一次）
     const HOL_DAYS = {
       "2027-02-04": "小年夜", "2027-02-05": "除夕", "2027-02-06": "大年初一",
       "2027-02-07": "初二", "2027-02-08": "初三", "2027-02-09": "春節補假",
-      "2027-02-10": "春節補假", "2027-02-27": "228 連假", "2027-02-28": "和平紀念日", "2027-03-01": "228 補假"
+      "2027-02-10": "春節補假", "2027-02-27": "228 連假", "2027-02-28": "和平紀念日", "2027-03-01": "228 補假",
+      "2027-04-03": "清明連假", "2027-04-04": "兒童節", "2027-04-05": "清明節", "2027-04-06": "兒童節補假",
+      "2027-04-30": "勞動節補假", "2027-05-01": "勞動節", "2027-05-02": "勞動節連假",
+      "2027-06-09": "端午節"
     };
-    const HOL_SATS = { "2027-02-06": "大年初一", "2027-02-27": "228 連假" };
-    const EDIT_SATS = ["2027-02-06","2027-02-13","2027-02-20","2027-02-27","2027-03-06","2027-03-13","2027-03-20","2027-03-27"];
+    const HOL_SATS = { "2027-02-06": "大年初一", "2027-02-27": "228 連假", "2027-04-03": "清明連假", "2027-05-01": "勞動節" };
+    // 往後排半年：2 月～7 月（2026-12-20 醫師要）
+    const MONTHS = [1, 2, 3, 4, 5, 6, 7];
+    const EDIT_SATS = (() => { const out = []; for (let d = new Date("2027-02-06T00:00:00"); d <= new Date("2027-07-31T00:00:00"); d.setDate(d.getDate() + 7)) out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`); return out; })();
     const ALL_SATS = ["2027-01-02","2027-01-09","2027-01-16","2027-01-23","2027-01-30", ...EDIT_SATS];
+    // 欣樂呂醫師 2027 週六早上的診（醫師 2026-12-19 丟進雜事）：這幾天早上不排欣樂、最好排君悅
+    const LU_AM = new Set(["2027-01-09","2027-01-30","2027-02-20","2027-03-06","2027-03-20","2027-04-10","2027-04-24","2027-05-15","2027-05-29","2027-06-12","2027-06-26"]);
     const FIXED_WD = {
       2: { label: "欣樂 晚", c: "欣樂", dot: "dot-xl" },
       3: { label: "君悅 晚", c: "君悅", dot: "dot-jy" },
@@ -209,60 +218,65 @@
     const CYCLE_AM = ["君悅", "欣樂", null];
     const CYCLE_PM = ["欣樂", "柏亞", null];
 
-    const PRESETS = {
-      B: {
-        "2027-02-06": { mode: "holiday", am: null, pm: null },
-        "2027-02-13": { mode: "open", am: "君悅", pm: "欣樂" },
-        "2027-02-20": { mode: "open", am: "欣樂", pm: "柏亞" },
-        "2027-02-27": { mode: "holiday", am: null, pm: null },
-        "2027-03-06": { mode: "open", am: "君悅", pm: "欣樂" },
-        "2027-03-13": { mode: "open", am: null, pm: null },
-        "2027-03-20": { mode: "open", am: "欣樂", pm: "柏亞" },
-        "2027-03-27": { mode: "open", am: "君悅", pm: null }
-      },
-      C: {
-        "2027-02-06": { mode: "holiday", am: null, pm: null },
-        "2027-02-13": { mode: "open", am: "君悅", pm: "欣樂" },
-        "2027-02-20": { mode: "open", am: "君悅", pm: "柏亞" },
-        "2027-02-27": { mode: "holiday", am: null, pm: null },
-        "2027-03-06": { mode: "open", am: "欣樂", pm: null },
-        "2027-03-13": { mode: "open", am: "君悅", pm: "欣樂" },
-        "2027-03-20": { mode: "open", am: "君悅", pm: "柏亞" },
-        "2027-03-27": { mode: "open", am: null, pm: null }
-      },
-      A: {
-        "2027-02-06": { mode: "holiday", am: null, pm: null },
-        "2027-02-13": { mode: "open", am: "君悅", pm: "欣樂" },
-        "2027-02-20": { mode: "open", am: "欣樂", pm: "柏亞" },
-        "2027-02-27": { mode: "open", am: "君悅", pm: null },
-        "2027-03-06": { mode: "open", am: null, pm: null },
-        "2027-03-13": { mode: "open", am: "君悅", pm: "欣樂" },
-        "2027-03-20": { mode: "open", am: "欣樂", pm: "柏亞" },
-        "2027-03-27": { mode: "open", am: "君悅", pm: null }
-      },
-      EMPTY: {
-        "2027-02-06": { mode: "holiday", am: null, pm: null },
-        "2027-02-13": { mode: "open", am: null, pm: null },
-        "2027-02-20": { mode: "open", am: null, pm: null },
-        "2027-02-27": { mode: "holiday", am: null, pm: null },
-        "2027-03-06": { mode: "open", am: null, pm: null },
-        "2027-03-13": { mode: "open", am: null, pm: null },
-        "2027-03-20": { mode: "open", am: null, pm: null },
-        "2027-03-27": { mode: "open", am: null, pm: null }
-      }
-    };
+    // 自動預排（2026-12-20 醫師要兩個版本）：一個一個週六往下試，留分數最好的 300 種排法
+    // 扣分：每月君悅 2、欣樂 2、柏亞 ≥1 沒達到；間隔太近或太久（7～8 週扣很重）；呂醫師早上排欣樂；每多上一個週六（wSat）
+    function autoPlan(wSat) {
+      const sats = EDIT_SATS.filter(x => !HOL_SATS[x]);
+      const base = { "君悅": [], "欣樂": [], "柏亞": [] };
+      Object.keys(JAN_FIXED).sort().forEach(iso => { const e = JAN_FIXED[iso]; if (e.mode !== "open") return; if (e.am) base[e.am].push(iso); if (e.pm) base[e.pm].push(iso); });
+      const OPTS = [];
+      CYCLE_AM.forEach(am => CYCLE_PM.forEach(pm => { if (!(am === "欣樂" && pm === "欣樂")) OPTS.push([am, pm]); }));
+      const gapCost = (c, hist, iso) => {
+        const g1 = hist.length ? wdiff(hist[hist.length - 1], iso) : null;
+        const g2 = hist.length > 1 ? wdiff(hist[hist.length - 2], iso) : null;
+        if (c === "柏亞") return g1 === null ? 0 : (g1 - 4) * (g1 - 4) * 3 + (g1 >= 6 ? 30 * (g1 - 5) : 0) + (g1 <= 2 ? 30 : 0);
+        let k = g1 === 1 ? 25 : 0;
+        if (g2 !== null) k += Math.pow(Math.max(0, g2 - 4), 2) * 3 + Math.pow(Math.max(0, 3 - g2), 2) * 3 + (g2 >= 6 ? 30 * (g2 - 5) : 0);
+        return k;
+      };
+      const monthPen = (cnt, mo) => {
+        const n = k => cnt[mo + k] || 0;
+        return 100 * Math.abs(n("君悅") - 2) + 100 * Math.abs(n("欣樂") - 2) + (n("柏亞") === 0 ? 100 : 20 * (n("柏亞") - 1)) + (n("欣樂am") === 2 || n("欣樂pm") === 2 ? 3 : 0);
+      };
+      let beam = [{ cost: 0, hist: base, pick: {}, cnt: {} }];
+      sats.forEach((iso, idx) => {
+        const mo = iso.slice(0, 7), next = [];
+        beam.forEach(st => OPTS.forEach(([am, pm]) => {
+          let c = st.cost; const hist = { ...st.hist }, cnt = { ...st.cnt };
+          [[am, "am"], [pm, "pm"]].forEach(([cl, p]) => {
+            if (!cl) return;
+            c += gapCost(cl, hist[cl], iso);
+            hist[cl] = [...hist[cl], iso];
+            cnt[mo + cl] = (cnt[mo + cl] || 0) + 1;
+            if (cl === "欣樂") cnt[mo + "欣樂" + p] = (cnt[mo + "欣樂" + p] || 0) + 1;
+          });
+          if (LU_AM.has(iso)) { if (am === "欣樂") c += 60; if (am === "君悅") c -= 8; }
+          if (am || pm) c += wSat;
+          next.push({ cost: c, hist, pick: { ...st.pick, [iso]: [am, pm] }, cnt });
+        }));
+        const nx = sats[idx + 1];
+        if (!nx || nx.slice(0, 7) !== mo) next.forEach(st => { st.cost += monthPen(st.cnt, mo); });
+        next.sort((a, b) => a.cost - b.cost);
+        beam = next.slice(0, 300);
+      });
+      const best = beam[0].pick, out = {};
+      EDIT_SATS.forEach(iso => { out[iso] = HOL_SATS[iso] ? { mode: "holiday", am: null, pm: null } : { mode: "open", am: best[iso][0], pm: best[iso][1] }; });
+      return out;
+    }
+    const PRESETS = { A: autoPlan(1), B: autoPlan(12), EMPTY: {} };
+    EDIT_SATS.forEach(iso => { PRESETS.EMPTY[iso] = { mode: HOL_SATS[iso] ? "holiday" : "open", am: null, pm: null }; });
 
     function clone(o) { return JSON.parse(JSON.stringify(o)); }
     function loadSaved() {
-      try { const r = localStorage.getItem(STORE_KEY); if (r) { const p = JSON.parse(r); if (p && p.sched) return p; } } catch (_) {}
-      return { sched: clone(PRESETS.B), wdLeave: {}, wdExtra: {} };
+      try { const r = localStorage.getItem(STORE_KEY); if (r) { const p = JSON.parse(r); if (p && p.sched) { EDIT_SATS.forEach(iso => { if (!p.sched[iso]) p.sched[iso] = clone(PRESETS.A[iso]); }); p.old = true; return p; } } } catch (_) {}
+      return { sched: clone(PRESETS.A), wdLeave: {}, wdExtra: {} };
     }
     function save() {
       try { localStorage.setItem(STORE_KEY, JSON.stringify({ sched: state.sched, wdLeave: state.wdLeave, wdExtra: state.wdExtra })); } catch (_) {}
     }
 
     const sv = loadSaved();
-    let state = { view: "cal", lastView: "cal", sched: sv.sched, wdLeave: sv.wdLeave || {}, wdExtra: sv.wdExtra || {}, preset: "B", filter: "ALL", notice: "" };
+    let state = { view: "cal", lastView: "cal", sched: sv.sched, wdLeave: sv.wdLeave || {}, wdExtra: sv.wdExtra || {}, preset: sv.old ? null : "A", filter: "ALL", notice: "" };
     // 2026-12-20 醫師試過三種月曆版面，只留小格月曆（同紫弦跟診板）；一天一列、大表格拿掉
     state.calMonth = 2; state.sel = null;
     function pad(n) { return String(n).padStart(2, "0"); }
@@ -292,6 +306,7 @@
             else if (g2 !== null) { txt = g1 === 1 ? `連週・批 ${g2} 週` : `回診 ${g2} 週`; warn = g1 === 1 || g2 >= 6; }
             else if (g1 !== null) { txt = `距前 ${g1} 週`; warn = g1 === 1; }
           }
+          if (c === "欣樂" && p === "am" && LU_AM.has(iso)) { warn = true; txt = "撞呂醫師" + (txt ? "・" + txt : ""); }
           const r = { iso, p, pl, g1, g2, txt, warn };
           list.push(r);
           slot[`${iso}|${p}`] = r;
@@ -394,13 +409,13 @@
     }
 
     function renderSatView(slot) {
-      return `<div class="sat-grid">${[1,2,3].map(m => {
+      return `<div class="sat-grid">${MONTHS.map(m => {
         const isJan = m === 1;
         const cards = ALL_SATS.filter(x => x.startsWith(`2027-0${m}-`)).map(iso => {
           const e = getE(iso);
           const cls = e.mode === "holiday" ? "hol" : (e.mode === "leave" ? "trip" : "");
           return `<div class="sat-day ${cls}">
-            <div class="day-head" style="margin-bottom:0"><span>${md(iso)}（六）${iso==="2027-03-27"?' <span class="muted" style="font-weight:400">下週清明</span>':''}</span>${satHeaderAction(iso, e, isJan)}</div>
+            <div class="day-head" style="margin-bottom:0"><span>${md(iso)}（六）${LU_AM.has(iso)?' <span class="g-lu">呂醫師早</span>':''}${iso==="2027-03-27"?' <span class="muted" style="font-weight:400">下週清明</span>':''}</span>${satHeaderAction(iso, e, isJan)}</div>
             <div>${satSlotButtons(iso, e, slot, isJan)}</div>
           </div>`;
         }).join("");
@@ -448,7 +463,7 @@
     function gridPanel(iso, slot) {
       if (!iso) return `<div class="g-panel"><div class="muted">點上面月曆的日子，這裡會出現那天可以按的按鈕</div></div>`;
       const dt = new Date(iso + "T00:00:00"), col = (dt.getDay() + 6) % 7, m = dt.getMonth() + 1;
-      const title = `<div class="g-ptitle">${md(iso)}（${wdName(iso)}）${iso === "2027-03-27" ? ' <span class="muted" style="font-weight:400">下週清明</span>' : ''}</div>`;
+      const title = `<div class="g-ptitle">${md(iso)}（${wdName(iso)}）${iso === "2027-03-27" ? ' <span class="muted" style="font-weight:400">下週清明</span>' : ''}</div>${LU_AM.has(iso) ? '<div class="g-luhint">欣樂這天早上是呂醫師的診 → 早上建議排君悅，不要排欣樂</div>' : ''}`;
       let body = "";
       if (m === 1) {
         body = `<div class="g-big">${gridBars(iso, col, m, slot) || '<div class="muted">沒有門診</div>'}</div><div class="muted">1 月已固定，不能改</div>`;
@@ -490,11 +505,11 @@
       for (let d = 1; d <= last; d++) {
         const iso = `${y}-${pad(m)}-${pad(d)}`, col = (offset + d - 1) % 7;
         const red = HOL_DAYS[iso] || (JAN_DAYS[iso] && JAN_DAYS[iso].t === "off");
-        cells += `<div class="g-cell ${col === 5 ? 'sat' : ''} ${col === 0 || col === 6 ? 'nar' : ''} ${state.sel === iso ? 'sel' : ''}" data-act="pick" data-iso="${iso}"><div class="g-num" style="${red ? 'color:var(--off-fg)' : ''}">${d}</div>${gridBars(iso, col, m, slot)}</div>`;
+        cells += `<div class="g-cell ${col === 5 ? 'sat' : ''} ${col === 0 || col === 6 ? 'nar' : ''} ${state.sel === iso ? 'sel' : ''}" data-act="pick" data-iso="${iso}"><div class="g-num" style="${red ? 'color:var(--off-fg)' : ''}">${d}${LU_AM.has(iso) ? '<span class="g-lu">呂</span>' : ''}</div>${gridBars(iso, col, m, slot)}</div>`;
       }
       const tail = (7 - (offset + last) % 7) % 7;
       for (let i = 0; i < tail; i++) cells += `<div class="g-cell empty ${(offset + last + i) % 7 === 6 ? 'nar' : ''}"></div>`;
-      const nav = (to, txt) => `<button type="button" data-act="mon" data-m="${to}" ${to < 1 || to > 3 ? 'disabled' : ''}>${txt}</button>`;
+      const nav = (to, txt) => `<button type="button" data-act="mon" data-m="${to}" ${to < 1 || to > MONTHS.length ? 'disabled' : ''}>${txt}</button>`;
       const selOk = state.sel && state.sel.startsWith(`${y}-${pad(m)}-`) ? state.sel : null;
       return `<section class="card">
         <div class="g-nav">${nav(m - 1, "‹ 上月")}<h2>${y} 年 ${m} 月</h2>${nav(m + 1, "下月 ›")}</div>
@@ -506,7 +521,7 @@
 
     function exportTxt() {
       const evs = pendingEvents();
-      const lines = ["【待寫入 Google 日曆之排班清單（2027 年 2～3 月）】"];
+      const lines = ["【待寫入 Google 日曆之排班清單（2027 年 2～7 月）】"];
       evs.forEach(ev => lines.push(`・${md(ev.iso)}（${wdName(ev.iso)}）${ev.time}　${ev.clinic}（${ev.kind}）`));
       const leaves = [...EDIT_SATS.filter(x => state.sched[x].mode === "leave"), ...Object.keys(state.wdLeave).filter(k => state.wdLeave[k]).sort()];
       if (leaves.length) lines.push(`・已標記請假：${leaves.map(x => `${md(x)}（${wdName(x)}）`).join("、")}`);
