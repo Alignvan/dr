@@ -186,7 +186,7 @@
 
   <script>
     // GitHub 讓手機留舊網頁最多 10 分鐘 → 打開時偷看最新版，版本不同就換新（改網頁時 VER 要改）
-    const VER = '2026-12-20m';
+    const VER = '2026-12-20n';
     fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
       const m = t.match(/const VER = '([^']+)'/);
       if (m && m[1] !== VER) { const u = new URL(location.href); if (u.searchParams.get('v') !== m[1]) { u.searchParams.set('v', m[1]); location.replace(u); } }
@@ -683,6 +683,48 @@
       render();
     }
 
+    // ===== 寫 Google 日曆（2026-12-20）：另一支 Google 程式「排班預排寫日曆」，只動它自己建的行程 =====
+    const CAL_API = 'https://script.google.com/macros/s/AKfycbximD73pAujnt4_oi4bgMKwOiWysxlq7O0JVtBKJQPDUlo_uCi7vwaXVOLiGCVjOmbM/exec';
+    function calPayload(op) {
+      let d = "";
+      try { d = localStorage.getItem("drKey") || ""; } catch (_) {}
+      const events = pendingEvents().map(ev => { const [a, b] = ev.time.split("–"); return { iso: ev.iso, start: a, end: b, clinic: ev.clinic, kind: ev.kind }; });
+      return { d, op, from: "2027-01-01", to: "2027-08-01", events };
+    }
+    async function calCall(op) {
+      const body = calPayload(op);
+      if (!body.d) { state.cal = { st: "err", msg: "這支手機沒有醫師網頁的密碼：請先從醫師網頁（有 d= 的網址）打開一次再回來。" }; render(); return; }
+      state.cal = { st: op === "write" ? "writing" : "loading", res: state.cal && state.cal.res };
+      render();
+      try {
+        const r = await fetch(CAL_API, { method: "POST", body: JSON.stringify(body) }).then(x => x.json());
+        if (!r.ok) throw new Error(r.err || "Google 沒回 ok");
+        state.cal = { st: op === "write" ? "done" : "ready", res: r };
+      } catch (e) {
+        state.cal = { st: "err", msg: "連不到 Google 日曆：" + e.message + "（第一次用要先在 Mac 雙擊「排班日曆授權.command」允許日曆權限）" };
+      }
+      render();
+    }
+    function calBox() {
+      const c = state.cal || {};
+      if (c.st === "loading") return `<div class="ev-row">正在跟 Google 日曆比對…</div>`;
+      if (c.st === "writing") return `<div class="ev-row">正在寫入 Google 日曆…</div>`;
+      if (c.st === "err") return `<div class="chip-tr" style="padding:10px;border-radius:10px;font-weight:600">${c.msg}</div>`;
+      if (!c.res) return "";
+      const r = c.res, row = x => `<div class="ev-row"><strong>${md(x.iso)}（${wdName(x.iso)}）</strong><span class="muted">${x.start}–${x.end}</span><span class="pill ${CLS[x.clinic] || ''}">${x.clinic}</span>${x.title ? `<span class="muted">日曆：${x.title}</span>` : ''}</div>`;
+      const sec = (t, list, note) => list.length ? `<div class="muted" style="font-weight:600;margin-top:6px">${t}（${list.length}）${note ? `<span style="font-weight:400">　${note}</span>` : ''}</div>${list.map(row).join("")}` : "";
+      const done = c.st === "done";
+      return `<div style="display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--line);border-radius:10px">
+        <div style="font-weight:700">${done ? "✓ 已寫入 Google 日曆" : "跟 Google 日曆比對的結果（還沒寫）"}</div>
+        ${sec(done ? "新增了" : "會新增", r.add)}
+        ${sec(done ? "刪掉了" : "會刪掉", r.del, "之前從這裡寫的、現在取消了（只刪這個網頁建的）")}
+        ${sec("日曆上本來就有", r.have, "您自己建的，不重複寫")}
+        ${sec("上次已經寫過", r.mine)}
+        ${sec("要注意：日曆同時段有別家", r.clash, "您原本的行程，網頁不動，請自己看要不要改")}
+        ${!r.add.length && !r.del.length ? `<div class="muted">${done ? "" : "日曆跟這裡一樣，不用寫。"}</div>` : ""}
+      </div>`;
+    }
+
     function renderSendView() {
       const evs = pendingEvents();
       const satEvs = evs.filter(x => x.kind.startsWith("週六"));
@@ -696,13 +738,14 @@
         <div class="row">
           <div>
             <h2>確認發送到 Google 日曆（共 ${evs.length} 筆）</h2>
-            <div class="muted">目前為預覽模式；接上醫師網頁後，按「確認發送」就會直接把這些排班寫入 Google 日曆，不動您的私人行程</div>
+            <div class="muted">只寫您點過確定（✓）的診；只會新增或刪掉這個網頁自己建的行程，您原本的行程、私人行程一律不動</div>
           </div>
           <div class="group">
             <button type="button" data-act="back">← 返回排班</button>
-            <button type="button" data-act="confirm-send" class="btn-primary">確認送出（模擬＋複製文字）</button>
+            <button type="button" data-act="confirm-send" class="btn-primary" ${state.cal && state.cal.st === "ready" && (state.cal.res.add.length || state.cal.res.del.length) ? "" : "disabled"}>確認寫入 Google 日曆</button>
           </div>
         </div>
+        ${calBox()}
         ${state.notice ? `<div class="chip-by" style="padding:10px;border-radius:10px;font-weight:600">${state.notice}</div>` : ''}
         ${unconfCount() ? `<div class="chip-xl" style="padding:10px;border-radius:10px;font-weight:600">還有 ${unconfCount()} 個週六時段只是建議、您還沒點確定，不會送出</div>` : ''}
         <div class="two-col">
@@ -736,7 +779,7 @@
       area0.after(actCard);
       actCard.style.display = (state.view === "send" || state.view === "line") ? "none" : "";
       if (state.view === "cal") actCard.after(tl); else area0.before(tl);   // 小格月曆：發送鈕在月曆下、週六間隔放最下面
-      tl.style.display = state.view === "line" ? "none" : "";             // 發送給助理：不用看間隔
+      tl.style.display = state.view === "line" || state.view === "send" ? "none" : "";   // 發送畫面：不用看間隔
       const fold = state.view === "sat" && !state.tlOpen;                  // 週六快排：可收起來
       document.getElementById("timeline").style.display = fold ? "none" : "";
       tl.querySelector("#tlHead .muted").style.display = fold ? "none" : "";
@@ -763,13 +806,13 @@
     document.getElementById("sendBtn").addEventListener("click", () => {
       state.notice = "";
       if (state.view === "send") state.view = state.lastView || "cal";
-      else { if (state.view !== "line") state.lastView = state.view; state.view = "send"; }
+      else { if (state.view !== "line") state.lastView = state.view; state.view = "send"; state.cal = null; calCall("preview"); window.scrollTo(0, 0); }
       render();
     });
 
     document.getElementById("lineBtn").addEventListener("click", () => {
       if (state.view === "line") state.view = state.lastView || "cal";
-      else { if (state.view !== "send") state.lastView = state.view; state.view = "line"; state.line = null; }
+      else { if (state.view !== "send") state.lastView = state.view; state.view = "line"; state.line = null; window.scrollTo(0, 0); }
       render();
     });
 
@@ -784,8 +827,9 @@
       if (act === "mon") { state.calIdx = +btn.dataset.m; state.sel = null; render(); return; }
       if (act === "back") { state.view = state.lastView || "cal"; state.notice = ""; }
       else if (act === "confirm-send") {
-        try { await navigator.clipboard.writeText(exportTxt()); } catch (_) {}
-        state.notice = "✓ 模擬發送完成，清單文字也已複製到剪貼簿！（接上醫師網頁後就會直接寫入您的 Google 日曆）";
+        const r = state.cal && state.cal.res;
+        if (!r || !confirm(`確定寫入 Google 日曆？新增 ${r.add.length} 個${r.del.length ? `、刪掉 ${r.del.length} 個（這個網頁之前建的）` : ""}`)) return;
+        calCall("write"); return;
       } else if (act === "extra") {
         const cl = btn.dataset.clinic;
         if (state.wdExtra[iso]) delete state.wdExtra[iso];
