@@ -93,9 +93,27 @@
   }
   .zxl{display:block;margin:0 0 10px;padding:8px 12px;border:1.5px solid #0d7680;border-radius:5px;color:#0d7680;font-weight:700;text-decoration:none;font-size:15px}
   @media (prefers-color-scheme: dark){.zxl{color:#38b6c4;border-color:#38b6c4}}
+  /* 全域配色切換列（2026-12-19 醫師要，同跟診板） */
+  .tbar{display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0 0 8px;padding-bottom:2px}
+  .tbar::-webkit-scrollbar{display:none}
+  .tbar:empty{display:none}
+  .tchip{flex:none;border:1px solid #ddd;background:#fff;color:#555;border-radius:14px;padding:5px 11px;font-size:13px;font-weight:700;font-family:inherit;white-space:nowrap}
+  .tchip.on{background:#222;color:#fff;border-color:#222}
+  .tchip .sw{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px;border:1px solid rgba(128,128,128,.5)}
+  .tlabel{flex:none;align-self:center;font-size:12px;color:#888;font-weight:700}
+  @media (prefers-color-scheme:dark){.tchip{background:#1c1c1e;border-color:#333;color:#bbb}.tchip.on{background:#f2f2f7;color:#111;border-color:#f2f2f7}}
 </style>
+<script>
+// 全域配色（2026-12-19 醫師要）：最上面「配色」一排，5 種深色主題，跟診板同網域共用 localStorage gTheme；「原本」= 沒有 gt，跟以前一樣
+(function () {
+  let g = ''; try { g = localStorage.getItem('gTheme') || ''; } catch (e) {}
+  if (/^[a-z0-9]+$/.test(g)) { const h = document.documentElement; h.classList.add('gt'); h.dataset.t = g; }
+  document.write('<link rel="stylesheet" href="themes.css?t=' + Math.floor(Date.now() / 300000) + '">');
+})();
+</script>
 </head>
 <body>
+<div class="tbar" id="gbar"></div>
 <div class="head"><h1>今天要看的</h1><div class="upd" id="upd">載入中…</div></div>
 <div id="main"></div>
 <div class="ft" id="ft"></div>
@@ -106,7 +124,7 @@ let KEY = new URLSearchParams(location.search).get('d') || '';
 try { if (KEY) localStorage.setItem('drKey', KEY); else KEY = localStorage.getItem('drKey') || ''; } catch (e) {}
 let data = null, stale = false;
 // 2026-12-18：GitHub 讓手機留舊網頁最多 10 分鐘 → 打開時偷看最新版，版本不同就換新（改網頁時 VER 要改）
-const VER = '2026-12-19d';
+const VER = '2026-12-19e';
 fetch(location.pathname + '?nc=' + Date.now(), {cache: 'no-store'}).then(r => r.text()).then(t => {
   const m = t.match(/const VER = '([^']+)'/);
   if (m && m[1] !== VER) { const u = new URL(location.href); if (u.searchParams.get('v') !== m[1]) { u.searchParams.set('v', m[1]); location.replace(u); } }
@@ -317,13 +335,17 @@ function fill(det) {                                // 點開才放 iCloud 網�
   const f = det.querySelector('iframe');
   if (!f || f.dataset.done) return;
   f.dataset.done = 1;
+  let html = data.pages[+f.dataset.i].html;
+  const hasDark = /prefers-color-scheme\s*:\s*dark/i.test(html);
+  const gt = document.documentElement.classList.contains('gt');   // 選了全域配色：內嵌網頁一律用深色（不管手機深淺）
+  if (gt) html = html.replace(/prefers-color-scheme\s*:\s*dark/gi, 'min-width:0px').replace(/prefers-color-scheme\s*:\s*light/gi, 'max-width:0px');
   f.onload = () => {
     try {
       const doc = f.contentDocument;
       // 沒寫深色模式的內嵌網頁（如 FINISH 跳過名單、隱適美查帳、上班警告）自動補上深色樣式，避免黑字配黑底
-      if (doc && !/prefers-color-scheme\s*:\s*dark/i.test(doc.documentElement.innerHTML)) {
+      if (doc && !hasDark) {
         const st = doc.createElement('style');
-        st.textContent = '@media (prefers-color-scheme:dark){'
+        st.textContent = (gt ? '@media all{' : '@media (prefers-color-scheme:dark){')
           + 'html,body{background:#1c1c1e!important;color:#f2f2f7!important}'
           + 'th{background:#2c2c2e!important;color:#f2f2f7!important}'
           + 'th,td{border-color:#38383a!important}'
@@ -341,7 +363,7 @@ function fill(det) {                                // 點開才放 iCloud 網�
     fit(); setTimeout(fit, 300);
     try { f.contentDocument.querySelectorAll('a[href]').forEach(a => a.target = '_blank'); } catch (err) {}
   };
-  f.srcdoc = data.pages[+f.dataset.i].html;
+  f.srcdoc = html;
 }
 
 let loading = false;
@@ -360,6 +382,30 @@ try { const old = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (old && !
 load();
 setInterval(() => { if (document.visibilityState === 'visible') load(); }, 300000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
+
+// 全域配色列：讀 themes.json（醫師網頁/主題配色.py 產生），點一下換整頁顏色
+function gThemeBar() {
+  const bar = document.getElementById('gbar'), h = document.documentElement;
+  fetch('themes.json?t=' + Math.floor(Date.now() / 300000)).then(r => r.json()).then(list => {
+    list = list.filter(x => /^[a-z0-9]*$/.test(x.id));
+    let cur = h.dataset.t || '';
+    const sw = x => (x.sw || []).length === 2 && x.sw.every(c => /^#[0-9a-f]{6}$/i.test(c))
+      ? `<i class="sw" style="background:linear-gradient(135deg,${x.sw[0]} 50%,${x.sw[1]} 50%)"></i>` : '';
+    const draw = () => {
+      bar.innerHTML = '<span class="tlabel">配色</span>' + list.map(x => `<button class="tchip ${x.id === cur ? 'on' : ''}" data-gt="${x.id}">${sw(x)}${e(x.name)}</button>`).join('');
+      const on = bar.querySelector('.tchip.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+    };
+    draw();
+    bar.addEventListener('click', ev => {
+      const b = ev.target.closest('[data-gt]'); if (!b) return;
+      cur = b.dataset.gt; try { localStorage.setItem('gTheme', cur); } catch (err) {}
+      h.classList.toggle('gt', !!cur); if (cur) h.dataset.t = cur; else delete h.dataset.t;
+      draw();
+      document.querySelectorAll('details iframe[data-done]').forEach(f => { delete f.dataset.done; const d = f.closest('details'); if (d && d.open) fill(d); });
+    });
+  }).catch(() => {});
+}
+gThemeBar();
 </script>
 </body>
 </html>

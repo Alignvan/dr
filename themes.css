@@ -1,0 +1,38 @@
+/* 全域配色主題：由 醫師網頁/主題配色.py 產生，不要手改（改那支再重跑）。選了主題 html 才有 gt class；「原本」完全不受影響 */
+html.gt{color-scheme:dark}
+html.gt body{background:var(--t-bg);color:var(--t-text)}
+html.gt .upd,html.gt .ft,html.gt .none,html.gt summary small,html.gt .g{color:var(--t-muted)}
+html.gt .box,html.gt details{background:var(--t-card)}
+html.gt .row,html.gt .box details,html.gt .oth > details,html.gt details iframe{border-color:var(--t-line)}
+html.gt details iframe{color-scheme:dark}
+html.gt .hd{color:#fff}
+html.gt .警{border-color:var(--t-h-warn)}html.gt .警 .hd{background:var(--t-h-warn)}
+html.gt .ok{border-color:var(--t-h-ok)}html.gt .ok .hd{background:var(--t-h-ok)}
+html.gt .約{border-color:var(--t-h-appt)}html.gt .約 .hd{background:var(--t-h-appt)}
+html.gt .辦{border-color:var(--t-h-todo)}html.gt .辦 .hd{background:var(--t-h-todo)}
+html.gt .sub,html.gt summary.sub,html.gt summary.sub::before,html.gt .w,html.gt .err{color:var(--t-red)}
+html.gt .t,html.gt .c{color:var(--t-sub)}
+html.gt .day{background:var(--t-soft);border-color:var(--t-line);color:var(--t-text)}
+html.gt .tag{background:var(--t-line2)}
+html.gt .k-plan{background:var(--t-k-plan);filter:none}html.gt .k-box{background:var(--t-k-box);filter:none}
+html.gt .k-dbs{background:var(--t-k-dbs);filter:none}html.gt .k-new{background:var(--t-k-new);filter:none}
+html.gt .tag.maybe{background:transparent;color:var(--t-orange);border-color:var(--t-orange)}
+html.gt .sup{background:var(--t-red-bg)}
+html.gt a{color:var(--t-accent)}
+html.gt .act{color:var(--t-text);border-color:var(--t-line2);background:var(--t-soft)}
+html.gt .act.cpid{color:var(--t-accent-txt);border-color:var(--t-accent);background:var(--t-accent-bg)}
+html.gt .act.cpid small{color:var(--t-accent-txt)}
+html.gt .act.cpid.clicked{border:2px solid var(--t-green);background:var(--t-green-bg);color:var(--t-green-txt)}
+html.gt .act.cpid.clicked small{color:var(--t-green-txt)}
+html.gt .act.on{border-color:var(--t-green-solid);background:var(--t-green-solid);color:#fff}
+html.gt .act.on small{color:#fff}
+html.gt summary::before{color:var(--t-accent)}
+html.gt summary.hd::before{color:#fff}
+html.gt .zxl{color:var(--t-teal);border-color:var(--t-teal)}
+html.gt .tchip{border-color:var(--t-line);background:var(--t-card);color:var(--t-sub)}
+html.gt .tchip.on{background:var(--t-text);color:var(--t-bg);border-color:var(--t-text)}
+html.gt[data-t="navy"]{--t-bg:#0b1220;--t-card:#141d2f;--t-text:#e6edf7;--t-soft:#21293b;--t-line:#313a4b;--t-line2:#57606f;--t-sub:#b2b9c5;--t-muted:#818997;--t-accent:#5b9dff;--t-orange:#ffa94d;--t-teal:#2ec4c4;--t-h-warn:#bd5357;--t-h-ok:#268157;--t-h-appt:#363e4f;--t-h-todo:#4576c1;--t-k-plan:#996a3a;--t-k-box:#4373bc;--t-k-dbs:#207f84;--t-k-new:#268157;--t-red:#ff6b6b;--t-red-bg:#3e2b3a;--t-accent-bg:#213454;--t-accent-txt:#a5c9ff;--t-green:#3ddc84;--t-green-bg:#1b3f3e;--t-green-txt:#94ecbb;--t-green-solid:#268157}
+html.gt[data-t="amber"]{--t-bg:#121212;--t-card:#1e1e1e;--t-text:#efe9dd;--t-soft:#2b2a29;--t-line:#3b3a39;--t-line2:#615f5b;--t-sub:#bbb6ad;--t-muted:#8b8881;--t-accent:#f5b544;--t-orange:#f0a04b;--t-teal:#6cc4b0;--t-h-warn:#bf564c;--t-h-ok:#5d7c4b;--t-h-appt:#3f3e3d;--t-h-todo:#936f2e;--t-k-plan:#996935;--t-k-box:#8f6c2d;--t-k-dbs:#497f72;--t-k-new:#5d7c4b;--t-red:#ff6f61;--t-red-bg:#462d2a;--t-accent-bg:#453925;--t-accent-txt:#fad698;--t-green:#9bd27a;--t-green-bg:#343e2f;--t-green-txt:#c8e6b6;--t-green-solid:#5d7c4b}
+html.gt[data-t="forest"]{--t-bg:#0c1411;--t-card:#15221c;--t-text:#e2efe7;--t-soft:#212e28;--t-line:#323f38;--t-line2:#57645d;--t-sub:#afbcb4;--t-muted:#808d86;--t-accent:#4fd1a5;--t-orange:#f2a65a;--t-teal:#3cc6bd;--t-h-warn:#b65c55;--t-h-ok:#378341;--t-h-appt:#36433c;--t-h-todo:#328065;--t-k-plan:#986d3e;--t-k-box:#338267;--t-k-dbs:#29817a;--t-k-new:#378341;--t-red:#ff7b72;--t-red-bg:#3f322b;--t-accent-bg:#1f4235;--t-accent-txt:#9ee6ce;--t-green:#56d364;--t-green-bg:#214229;--t-green-txt:#a2e7aa;--t-green-solid:#378341}
+html.gt[data-t="wine"]{--t-bg:#150c11;--t-card:#22151c;--t-text:#f4e6ec;--t-soft:#2f2228;--t-line:#3f3239;--t-line2:#65585f;--t-sub:#c0b2b8;--t-muted:#8f8288;--t-accent:#ff7eb0;--t-orange:#ffb26b;--t-teal:#72d2cf;--t-h-warn:#c05153;--t-h-ok:#4f7b61;--t-h-appt:#44363d;--t-h-todo:#af577a;--t-k-plan:#9d6c45;--t-k-box:#b2587c;--t-k-dbs:#4b7f7f;--t-k-new:#4f7b61;--t-red:#ff6b6b;--t-red-bg:#4a242a;--t-accent-bg:#4a2837;--t-accent-txt:#ffb8d4;--t-green:#7fd6a2;--t-green-bg:#333834;--t-green-txt:#b9e8cc;--t-green-solid:#4f7b61}
+html.gt[data-t="oled"]{--t-bg:#000000;--t-card:#121212;--t-text:#ffffff;--t-soft:#202020;--t-line:#333333;--t-line2:#5e5e5e;--t-sub:#c4c4c4;--t-muted:#8d8d8d;--t-accent:#4da3ff;--t-orange:#ff9f0a;--t-teal:#40c8e0;--t-h-warn:#d93b31;--t-h-ok:#1e832e;--t-h-appt:#383838;--t-h-todo:#3775b8;--t-k-plan:#a36606;--t-k-box:#3877ba;--t-k-dbs:#29808f;--t-k-new:#1e832e;--t-red:#ff453a;--t-red-bg:#3d1b19;--t-accent-bg:#1d2c3d;--t-accent-txt:#9dccff;--t-green:#32d74b;--t-green-bg:#18351c;--t-green-txt:#8ee99c;--t-green-solid:#1e832e}
