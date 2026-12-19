@@ -124,14 +124,36 @@ let KEY = new URLSearchParams(location.search).get('d') || '';
 try { if (KEY) localStorage.setItem('drKey', KEY); else KEY = localStorage.getItem('drKey') || ''; } catch (e) {}
 let data = null, stale = false;
 // 2026-12-18：GitHub 讓手機留舊網頁最多 10 分鐘 → 打開時偷看最新版，版本不同就換新（改網頁時 VER 要改）
-const VER = '2026-12-19g';
+const VER = '2026-12-19h';
 fetch(location.pathname + '?nc=' + Date.now(), {cache: 'no-store'}).then(r => r.text()).then(t => {
   const m = t.match(/const VER = '([^']+)'/);
   if (m && m[1] !== VER) { const u = new URL(location.href); if (u.searchParams.get('v') !== m[1]) { u.searchParams.set('v', m[1]); location.replace(u); } }
 }).catch(() => {});
 let opened = {}, boostClicks = {};
 try { opened = JSON.parse(localStorage.getItem('drOpen') || '{}'); } catch (e) {}   // 2026-12-18 醫師：每塊都摺疊、預設收起來，記住打開過的
-try { boostClicks = JSON.parse(localStorage.getItem('drBoostClick') || '{}'); } catch (e) {}   // 2026-12-19 醫師：記住按過加速的時間（不消失、可重按，每日同步移除後自動清）
+// 2026-12-19 醫師改：按過加速記「按的時間（毫秒）」；綠色再按 = 取消、不複製；綠色超過 30 分鐘 = 當作已加速、不再出現；
+// 之後匯出的聊天記錄涵蓋到按的時間之後、仍沒成功 → 加回來。舊版存的是「12/19 21:05」字串，換算成毫秒沿用。
+const BOOST_HIDE = 30 * 60 * 1000;
+try { boostClicks = JSON.parse(localStorage.getItem('drBoostClick') || '{}'); } catch (e) {}
+Object.keys(boostClicks).forEach(k => {
+  const v = boostClicks[k];
+  if (typeof v === 'string') {
+    const m = v.match(/^(\d+)\/(\d+) (\d+):(\d+)/), n = new Date();
+    boostClicks[k] = m ? new Date(n.getFullYear(), +m[1] - 1, +m[2], +m[3], +m[4]).getTime() : Date.now();
+  }
+});
+function saveBoost() { try { localStorage.setItem('drBoostClick', JSON.stringify(boostClicks)); } catch (err) {} }
+function hm(ms) { const d = new Date(ms), p = x => String(x).padStart(2, '0'); return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`; }
+function boostLabel(pid, at) {
+  return at ? `✓ PID ${e(pid)}<small>已按 ${e(hm(at))}，30 分鐘後收起（再按取消）</small>`
+    : `PID ${e(pid)}<small>${data && data.boost_line ? '複製並開 LINE 加速' : '按一下複製'}</small>`;
+}
+setInterval(() => {                                // 開著網頁也會到 30 分鐘就收起
+  document.querySelectorAll('button.cpid.clicked').forEach(c => {
+    const at = boostClicks[c.dataset.pid];
+    if (at && Date.now() - at > BOOST_HIDE) { const r = c.closest('.row'); if (r) r.remove(); }
+  });
+}, 60000);
 function nowStamp() {
   const n = new Date(), p = x => String(x).padStart(2, '0');
   return `${n.getMonth() + 1}/${n.getDate()} ${p(n.getHours())}:${p(n.getMinutes())}`;
@@ -212,15 +234,18 @@ document.addEventListener('click', ev => {
   const c = ev.target.closest('button.cpid');
   if (c) {
     const pid = c.dataset.pid;
+    if (boostClicks[pid]) {                        // 綠色時按 = 取消，不複製、不開 LINE
+      delete boostClicks[pid]; saveBoost();
+      c.classList.remove('clicked'); c.innerHTML = boostLabel(pid, 0);
+      return;
+    }
     copySync(pid);
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(pid).catch(() => {});
     }
-    const ts = nowStamp();
-    boostClicks[pid] = ts;
-    try { localStorage.setItem('drBoostClick', JSON.stringify(boostClicks)); } catch (err) {}
+    boostClicks[pid] = Date.now(); saveBoost();
     c.classList.add('clicked');
-    c.innerHTML = `✓ PID ${e(pid)}<small>已按 ${e(ts)}（可重按）</small>`;
+    c.innerHTML = boostLabel(pid, boostClicks[pid]);
     if (data && data.boost_line) {
       const url = data.boost_line + encodeURIComponent('⭕️直接申請');
       setTimeout(() => { location.href = url; }, 60);
@@ -275,21 +300,26 @@ function fold(id, title, time, inner, first) {
 function boostSec(d) {
   // 隱適美加速（2026-12-18 醫師；醫師說不放要注意，放「其他」）：還沒進製作、這輪還沒成功申請加速的。PID 按一下複製並開 LINE 預填「⭕️直接申請」；按過記時間換色、不消失、可重按。
   const bo = d.boost || {todo: [], done: []};
+  const cov = bo.covered ? new Date(bo.covered.replace(' ', 'T')).getTime() : 0;
   if (!stale) {
     const active = new Set(bo.todo.map(r => String(r.pid || '')));
     let dirty = false;
-    Object.keys(boostClicks).forEach(k => { if (!active.has(k)) { delete boostClicks[k]; dirty = true; } });
-    if (dirty) try { localStorage.setItem('drBoostClick', JSON.stringify(boostClicks)); } catch (err) {}
+    Object.keys(boostClicks).forEach(k => {
+      // 已申請成功（離開名單）→ 清掉；新匯出的聊天記錄涵蓋到按的時間之後、還在名單（= 其實沒成功）→ 清掉、加回來
+      if (!active.has(k) || (cov && cov >= boostClicks[k])) { delete boostClicks[k]; dirty = true; }
+    });
+    if (dirty) saveBoost();
   }
-  if (!bo.todo.length && !bo.done.length) return '';
-  return sec('boost', '', `隱適美還沒申請加速　${bo.todo.length} 位`, bo.todo.map(r => {
-    const pid = String(r.pid || ''), ts = pid && boostClicks[pid];
+  const show = bo.todo.filter(r => { const at = boostClicks[String(r.pid || '')]; return !(at && Date.now() - at > BOOST_HIDE); });
+  if (!show.length && !bo.done.length) return '';
+  return sec('boost', '', `隱適美還沒申請加速　${show.length} 位`, show.map(r => {
+    const pid = String(r.pid || ''), at = pid && boostClicks[pid];
     const btnHtml = pid
-      ? `<button class="act cpid${ts ? ' clicked' : ''}" data-pid="${e(pid)}">${ts ? '✓ ' : ''}PID ${e(pid)}<small>${ts ? `已按 ${e(ts)}（可重按）` : (d.boost_line ? '複製並開 LINE 加速' : '按一下複製')}</small></button>`
+      ? `<button class="act cpid${at ? ' clicked' : ''}" data-pid="${e(pid)}">${boostLabel(pid, at)}</button>`
       : '<span class="g">PID 明天才有</span>';
     return `<div class="row arow"><div class="m"><span class="n">${e(r.name)}</span><div class="g">${e(r.status)}</div></div>${btnHtml}</div>`;
   }).join('')
-    + (bo.todo.length ? '' : '<div class="row"><div class="g">都申請過了</div></div>')
+    + (show.length ? '' : '<div class="row"><div class="g">都申請過了</div></div>')
     + (bo.done.length ? `<details class="in"><summary><span class="g">這輪已申請加速 ${bo.done.length} 位（點開看）</span></summary>`
       + bo.done.map(r => `<div class="row"><div class="m"><span class="n">${e(r.name)}</span> <span class="c">${e(r.at)}${r.n > 1 ? `　申請 ${r.n} 次` : ''}</span><div class="g">${e(r.status)}</div></div></div>`).join('') + '</details>' : ''));
 }
