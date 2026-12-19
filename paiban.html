@@ -164,7 +164,7 @@
     <div class="card" id="tlCard">
       <div class="row" id="tlHead" style="margin-bottom:6px">
         <h2><span id="tlArrow"></span>三家診所 1～7 月週六間隔（即時重算）</h2>
-        <span class="muted">柏亞看相鄰間隔（目標 4 週）；君悅／欣樂同時看相鄰與同批隔一診回診</span>
+        <span class="muted">箭頭上是離上一次在這家上週六隔幾週；紅字＝太近（連兩週）或太久</span>
       </div>
       <div id="timeline"></div>
     </div>
@@ -172,7 +172,7 @@
 
   <script>
     // GitHub 讓手機留舊網頁最多 10 分鐘 → 打開時偷看最新版，版本不同就換新（改網頁時 VER 要改）
-    const VER = '2026-12-20i';
+    const VER = '2026-12-20j';
     fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
       const m = t.match(/const VER = '([^']+)'/);
       if (m && m[1] !== VER) { const u = new URL(location.href); if (u.searchParams.get('v') !== m[1]) { u.searchParams.set('v', m[1]); location.replace(u); } }
@@ -324,8 +324,7 @@
           if (c === "柏亞" && g1 !== null) { txt = `隔 ${g1} 週`; warn = g1 <= 2 || g1 >= 6; }
           else if (c !== "柏亞") {
             if (g1 === 0) { txt = "同天連診"; warn = true; }
-            else if (g2 !== null) { txt = g1 === 1 ? `連週・批 ${g2} 週` : `回診 ${g2} 週`; warn = g1 === 1 || g2 >= 6; }
-            else if (g1 !== null) { txt = `距前 ${g1} 週`; warn = g1 === 1; }
+            else if (g1 !== null) { txt = `隔 ${g1} 週`; warn = g1 === 1 || g1 >= 5; }   // 2026-12-20 醫師：只寫離上一次隔幾週，不講「批」
           }
           const yw = c === "欣樂" ? yiwen(iso, p) : null;
           if (yw === "no") { warn = true; txt = "宜汶沒說可以" + (txt ? "・" + txt : ""); }
@@ -394,9 +393,8 @@
         const chain = list.map((it, idx) => {
           const pill = `<span class="pill ${CLS[c]}" style="${it.iso.startsWith('2027-01-')?'opacity:0.75':''}">${md(it.iso)}${c==="欣樂"?it.pl:""}</span>`;
           if (idx === 0) return pill;
-          const bad = c === "柏亞" ? (it.g1 <= 2 || it.g1 >= 6) : (it.g1 <= 1);
-          const batch = c !== "柏亞" && it.g2 !== null ? `<span class="${it.g2 >= 6 ? 'warn-txt' : 'muted'}">(批${it.g2}週)</span>` : "";
-          return `<span class="${bad ? 'warn-txt' : 'muted'}">─${it.g1}週→</span>${pill}${batch}`;
+          const bad = c === "柏亞" ? (it.g1 <= 2 || it.g1 >= 6) : (it.g1 <= 1 || it.g1 >= 5);
+          return `<span class="${bad ? 'warn-txt' : 'muted'}">─${it.g1}週→</span>${pill}`;
         }).join(" ");
         return `<div class="timeline-row ${dim}">
           <span class="pill ${CLS[c]}" style="min-width:52px;text-align:center">${c}</span>
