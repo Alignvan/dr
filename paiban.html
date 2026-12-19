@@ -186,7 +186,7 @@
 
   <script>
     // GitHub 讓手機留舊網頁最多 10 分鐘 → 打開時偷看最新版，版本不同就換新（改網頁時 VER 要改）
-    const VER = '2026-12-20o';
+    const VER = '2026-12-20p';
     fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
       const m = t.match(/const VER = '([^']+)'/);
       if (m && m[1] !== VER) { const u = new URL(location.href); if (u.searchParams.get('v') !== m[1]) { u.searchParams.set('v', m[1]); location.replace(u); } }
@@ -619,7 +619,7 @@
     const API = 'https://script.google.com/macros/s/AKfycby8MsLEAkGO_SRgHMQFzlC0l-1leYhMgbVq7SzHGZt1dJY9hLu-wJzJ3oZNEySo6T2V/exec';
     const ASSIST = [   // to = Mac 助理LINE.py 認的名字
       { id: "by", to: "柏亞 育嬋", label: "柏亞 育嬋", clinic: "柏亞", hi: "育嬋好" },
-      { id: "jy", to: "君悅 小瑄", label: "君悅 小瑄", clinic: "君悅", hi: "小瑄好", off: "先不傳" },
+      { id: "jy", to: "君悅 湘婷", label: "君悅 湘婷", clinic: "君悅", hi: "湘婷好" },
       { id: "me", to: "醫師", label: "傳給我自己（測試）", clinic: "柏亞", test: true }
     ];
     const SENT_KEY = "ortho_paiban_linesent";
