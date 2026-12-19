@@ -137,7 +137,10 @@
             <button type="button" data-view="sat">週六快排</button>
             <button type="button" data-view="cal">小格月曆</button>
           </div>
-          <button type="button" id="sendBtn" class="btn-primary">發送至 Google 日曆</button>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <button type="button" id="sendBtn" class="btn-primary">發送至 Google 日曆</button>
+            <button type="button" id="lineBtn">發送給助理（LINE）</button>
+          </div>
         </div>
       </div>
 
@@ -172,7 +175,7 @@
 
   <script>
     // GitHub 讓手機留舊網頁最多 10 分鐘 → 打開時偷看最新版，版本不同就換新（改網頁時 VER 要改）
-    const VER = '2026-12-20j';
+    const VER = '2026-12-20k';
     fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
       const m = t.match(/const VER = '([^']+)'/);
       if (m && m[1] !== VER) { const u = new URL(location.href); if (u.searchParams.get('v') !== m[1]) { u.searchParams.set('v', m[1]); location.replace(u); } }
@@ -568,6 +571,74 @@
       return lines.join("\n");
     }
 
+    // ===== 發送給助理（2026-12-20 醫師要）：用 LINE 官方帳號「謝醫師Ai」傳；Google 排進待傳，Mac 只在可傳時段傳 =====
+    const API = 'https://script.google.com/macros/s/AKfycby8MsLEAkGO_SRgHMQFzlC0l-1leYhMgbVq7SzHGZt1dJY9hLu-wJzJ3oZNEySo6T2V/exec';
+    const ASSIST = [   // to = Mac 助理LINE.py 認的名字
+      { id: "by", to: "柏亞 育嬋", label: "柏亞 育嬋", clinic: "柏亞", hi: "育嬋好" },
+      { id: "jy", to: "君悅 小瑄", label: "君悅 小瑄", clinic: "君悅", hi: "小瑄好", off: "先不傳" },
+      { id: "me", to: "醫師", label: "傳給我自己（測試）", clinic: "柏亞", test: true }
+    ];
+    const SENT_KEY = "ortho_paiban_linesent";
+    function lineSent() { try { return JSON.parse(localStorage.getItem(SENT_KEY) || "{}"); } catch (_) { return {}; } }
+    function evKey(ev) { return `${ev.iso}|${ev.kind}|${ev.clinic}`; }
+    function lineEvents(a, all) {
+      const sent = lineSent()[a.clinic] || {};
+      return pendingEvents().filter(ev => ev.clinic === a.clinic && (all || !sent[evKey(ev)]));
+    }
+    function lineText(a, all) {
+      const evs = lineEvents(a, all);
+      if (!evs.length) return "";
+      const lines = evs.map(ev => `・${md(ev.iso)}（${wdName(ev.iso)}）${ev.kind.startsWith("週六") ? (ev.kind === "週六早" ? "早上" : "下午") : "下午"} ${ev.time}`);
+      const body = `${a.test ? "（測試，原本要傳給" + ASSIST[0].label + "）\n" : ""}${a.test ? ASSIST[0].hi : a.hi}，我是謝醫師。\n2027 年我想加這幾診（${a.clinic}），再麻煩幫我開診：\n${lines.join("\n")}\n謝謝！`;
+      return body;
+    }
+    function sendWindowNote() {
+      const n = new Date(), w = n.getDay(), h = n.getHours();
+      const end = (w === 0 || w === 6) ? 17 : 21;
+      if (h >= 9 && h < end) return "現在是可以傳的時段，大約 5 分鐘內傳出。";
+      return `現在不在可以傳的時段（平日 9:00～21:00、週六日 9:00～17:00），會排著、到時段才傳。`;
+    }
+    function renderLineView() {
+      const L = state.line || (state.line = { who: "by", all: false, text: null, msg: "" });
+      const a = ASSIST.find(x => x.id === L.who);
+      if (L.text === null) L.text = lineText(a, L.all || a.test);
+      const sentN = a.test ? 0 : pendingEvents().filter(ev => ev.clinic === a.clinic).length - lineEvents(a, false).length;
+      const radios = ASSIST.map(x => `<label style="display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:9px;${x.off ? 'opacity:.45' : ''}"><input type="radio" name="lw" data-act="line-who" data-id="${x.id}" ${x.id === L.who ? 'checked' : ''} ${x.off ? 'disabled' : ''}>${x.label}${x.off ? `<span class="muted">（${x.off}）</span>` : ''}</label>`).join("");
+      return `<section class="card" style="display:flex;flex-direction:column;gap:12px">
+        <div class="row"><h2>發送給助理（LINE 謝醫師Ai）</h2><button type="button" data-act="back">← 返回排班</button></div>
+        <div class="muted">只會傳您點過確定（✓）的診；內容可以先改，按「確定傳出」才會排進去。平日 9:00～21:00、週六日 9:00～17:00 才傳，半夜按的會等到早上 9 點。</div>
+        <div style="display:flex;flex-direction:column;gap:6px">${radios}</div>
+        ${sentN > 0 ? `<label class="muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-act="line-all" ${L.all ? 'checked' : ''}>已經傳過的 ${sentN} 診也一起寫進去</label>` : ''}
+        ${L.text ? `<textarea id="lineTxt" rows="10" style="width:100%;box-sizing:border-box;font-size:15px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg)">${L.text.replace(/</g, "&lt;")}</textarea>
+        <div class="muted">${a.test ? "測試：傳給您自己，不管時段、馬上傳；不會記成已傳。" : sendWindowNote()}</div>
+        <button type="button" class="btn-primary" data-act="line-go">${a.test ? "確定傳給我自己" : "確定傳出給 " + a.label}</button>`
+        : `<div class="ev-row">${a.clinic}目前沒有${sentN ? "還沒傳過的" : ""}確定的診（先在月曆上點確定 ✓）</div>`}
+        ${L.msg ? `<div class="chip-by" style="padding:10px;border-radius:10px;font-weight:600">${L.msg}</div>` : ''}
+      </section>`;
+    }
+    async function lineGo() {
+      const L = state.line, a = ASSIST.find(x => x.id === L.who);
+      const text = (document.getElementById("lineTxt").value || "").trim();
+      if (!text) return;
+      let key = "";
+      try { key = localStorage.getItem("drKey") || ""; } catch (_) {}
+      if (!key) { L.msg = "這支手機沒有醫師網頁的密碼：請先從醫師網頁（有 d= 的網址）打開一次再回來。"; render(); return; }
+      if (!a.test && !confirm(`確定要傳給 ${a.label}？`)) return;
+      L.msg = "傳送中…"; render();
+      try {
+        const r = await fetch(API, { method: "POST", body: JSON.stringify({ act: "drline", d: key, items: [{ to: a.to, text }] }) }).then(x => x.json());
+        if (!r.ok) throw new Error(r.err || "Google 沒回 ok");
+        if (!a.test) {
+          const all = lineSent(); all[a.clinic] = all[a.clinic] || {};
+          lineEvents(a, true).forEach(ev => { all[a.clinic][evKey(ev)] = Date.now(); });
+          try { localStorage.setItem(SENT_KEY, JSON.stringify(all)); } catch (_) {}
+        }
+        L.text = null;
+        L.msg = `✓ 已排進待傳（給 ${a.label}）。${a.test ? "約 5 分鐘內會傳到您的 LINE。" : sendWindowNote()}`;
+      } catch (e) { L.msg = "沒傳成功：" + e.message + "（可以再按一次）"; }
+      render();
+    }
+
     function renderSendView() {
       const evs = pendingEvents();
       const satEvs = evs.filter(x => x.kind.startsWith("週六"));
@@ -619,13 +690,15 @@
       renderTimeline(visits);
       const tl = document.getElementById("tlCard"), area0 = document.getElementById("mainArea");
       if (state.view === "cal") area0.after(tl); else area0.before(tl);   // 小格月曆：放最下面
+      tl.style.display = state.view === "line" ? "none" : "";             // 發送給助理：不用看間隔
       const fold = state.view === "sat" && !state.tlOpen;                  // 週六快排：可收起來
       document.getElementById("timeline").style.display = fold ? "none" : "";
       tl.querySelector("#tlHead .muted").style.display = fold ? "none" : "";
       document.getElementById("tlArrow").textContent = state.view === "sat" ? (fold ? "▸ " : "▾ ") : "";
       document.getElementById("tlHead").style.cursor = state.view === "sat" ? "pointer" : "";
       const area = document.getElementById("mainArea");
-      area.innerHTML = state.view === "send"
+      document.getElementById("lineBtn").textContent = state.view === "line" ? "← 返回排班" : "發送給助理（LINE）";
+      area.innerHTML = state.view === "line" ? renderLineView() : state.view === "send"
         ? renderSendView()
         : (state.view === "sat"
           ? renderSatView(slot)
@@ -644,7 +717,13 @@
     document.getElementById("sendBtn").addEventListener("click", () => {
       state.notice = "";
       if (state.view === "send") state.view = state.lastView || "cal";
-      else { state.lastView = state.view; state.view = "send"; }
+      else { if (state.view !== "line") state.lastView = state.view; state.view = "send"; }
+      render();
+    });
+
+    document.getElementById("lineBtn").addEventListener("click", () => {
+      if (state.view === "line") state.view = state.lastView || "cal";
+      else { if (state.view !== "send") state.lastView = state.view; state.view = "line"; state.line = null; }
       render();
     });
 
@@ -652,6 +731,9 @@
       const btn = e.target.closest("[data-act]");
       if (!btn) return;
       const act = btn.dataset.act, iso = btn.dataset.iso;
+      if (act === "line-who") { state.line.who = btn.dataset.id; state.line.text = null; state.line.msg = ""; render(); return; }
+      if (act === "line-all") { state.line.all = btn.checked; state.line.text = null; render(); return; }
+      if (act === "line-go") { lineGo(); return; }
       if (act === "pick") { state.sel = state.sel === iso ? null : iso; render(); return; }
       if (act === "mon") { state.calMonth = +btn.dataset.m; state.sel = null; render(); return; }
       if (act === "back") { state.view = state.lastView || "cal"; state.notice = ""; }
