@@ -103,7 +103,7 @@
       .sticky { position: static; box-shadow: none; }
       h1 { font-size: 17px; }
       .sticky > .row:first-child > .group { width: 100%; }
-      #viewSwitch { flex: 1; } #viewSwitch button { flex: 1; padding: 9px 6px; }
+      #viewSwitch { flex: 1; } #viewSwitch button { flex: 1; padding: 9px 2px; font-size: 13px; }
       #sendBtn { width: 100%; padding: 10px; font-size: 14px; }
       .sticky .divider .group { flex-wrap: nowrap; overflow-x: auto; width: 100%; -webkit-overflow-scrolling: touch; }
       .sticky .divider .group > * { flex: none; }
@@ -140,12 +140,14 @@
       <div class="row">
         <div>
           <h1>2027 年 1～3 月互動排班預排（含加診與發送預覽）</h1>
-          <div class="muted">週六點方塊切換診所；週三可按「＋午君悅」、週四可按「＋午柏亞」（皆為 14:30–17:30）；排完按發送預覽核對</div>
+          <div class="muted">月曆有三種版面（小格月曆／一天一列／大表格），按上面按鈕切換，都試試看；週三可加午君悅、週四可加午柏亞（14:30–17:30）；排完按發送預覽核對</div>
         </div>
         <div class="group">
           <div class="seg" id="viewSwitch">
             <button type="button" data-view="sat">週六快排</button>
-            <button type="button" data-view="cal">完整月曆</button>
+            <button type="button" data-view="cal" data-l="grid">小格月曆</button>
+            <button type="button" data-view="cal" data-l="list">一天一列</button>
+            <button type="button" data-view="cal" data-l="table">大表格</button>
           </div>
           <button type="button" id="sendBtn" class="btn-primary">發送至 Google 日曆</button>
         </div>
@@ -181,6 +183,12 @@
   </div>
 
   <script>
+    // GitHub 讓手機留舊網頁最多 10 分鐘 → 打開時偷看最新版，版本不同就換新（改網頁時 VER 要改）
+    const VER = '2026-12-20b';
+    fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
+      const m = t.match(/const VER = '([^']+)'/);
+      if (m && m[1] !== VER) { const u = new URL(location.href); if (u.searchParams.get('v') !== m[1]) { u.searchParams.set('v', m[1]); location.replace(u); } }
+    }).catch(() => {});
     const STORE_KEY = "ortho_dual_planner_2027_v3";
     const TIMES = {
       sat_am: { "君悅": "09:00–12:00", "欣樂": "09:30–12:00" },
@@ -519,11 +527,6 @@
           return { tdCls, act, body, dStyle, note };
     }
 
-    function layoutSwitch() {
-      const L = [["grid", "小格月曆"], ["list", "一天一列"], ["table", "大表格"]];
-      return `<div class="card row" style="padding:10px 12px"><span class="muted">月曆版面（試用，之後挑一個）</span><div class="seg">${L.map(([k, n]) => `<button type="button" data-act="layout" data-l="${k}" class="${state.layout === k ? 'on' : ''}">${n}</button>`).join("")}</div></div>`;
-    }
-
     // 小格月曆：一格一天只放小色條，點日子在下面跳出那天的按鈕
     function gridBars(iso, col, m, slot) {
       const isJan = m === 1;
@@ -665,7 +668,7 @@
     function render() {
       const { visits, slot } = calc();
       const evCount = pendingEvents().length;
-      document.querySelectorAll("#viewSwitch button").forEach(b => b.classList.toggle("on", state.view === b.dataset.view));
+      document.querySelectorAll("#viewSwitch button").forEach(b => b.classList.toggle("on", state.view === b.dataset.view && (!b.dataset.l || state.layout === b.dataset.l)));
       document.querySelectorAll(".preset-btn").forEach(b => b.classList.toggle("btn-active", state.preset === b.dataset.preset));
       document.querySelectorAll(".filter-btn").forEach(b => b.classList.toggle("btn-active", state.filter === b.dataset.filter));
       document.getElementById("sendBtn").textContent = state.view === "send" ? "← 返回排班" : `發送至 Google 日曆 (${evCount})`;
@@ -675,7 +678,7 @@
         ? renderSendView()
         : (state.view === "sat"
           ? renderSatView(slot)
-          : layoutSwitch() + (state.layout === "grid"
+          : (state.layout === "grid"
             ? renderGridMonth(slot)
             : renderMonthCal(2027, 1, slot) + renderMonthCal(2027, 2, slot) + renderMonthCal(2027, 3, slot)));
     }
@@ -684,6 +687,7 @@
       const b = e.target.closest("button");
       if (!b) return;
       state.view = b.dataset.view;
+      if (b.dataset.l) { state.layout = b.dataset.l; try { localStorage.setItem(LAYOUT_KEY, state.layout); } catch (_) {} }
       state.lastView = state.view;
       state.notice = "";
       render();
