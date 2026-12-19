@@ -158,20 +158,21 @@
       </div>
     </div>
 
-    <div class="card">
-      <div class="row" style="margin-bottom:6px">
-        <h2>三家診所 1～7 月週六間隔（即時重算）</h2>
+    <div id="mainArea" class="wrap" style="gap:16px"></div>
+
+    <!-- 週六間隔：週六快排在上面、可收起來；小格月曆放最下面（2026-12-20 醫師要） -->
+    <div class="card" id="tlCard">
+      <div class="row" id="tlHead" style="margin-bottom:6px">
+        <h2><span id="tlArrow"></span>三家診所 1～7 月週六間隔（即時重算）</h2>
         <span class="muted">柏亞看相鄰間隔（目標 4 週）；君悅／欣樂同時看相鄰與同批隔一診回診</span>
       </div>
       <div id="timeline"></div>
     </div>
-
-    <div id="mainArea" class="wrap" style="gap:16px"></div>
   </div>
 
   <script>
     // GitHub 讓手機留舊網頁最多 10 分鐘 → 打開時偷看最新版，版本不同就換新（改網頁時 VER 要改）
-    const VER = '2026-12-20h';
+    const VER = '2026-12-20i';
     fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
       const m = t.match(/const VER = '([^']+)'/);
       if (m && m[1] !== VER) { const u = new URL(location.href); if (u.searchParams.get('v') !== m[1]) { u.searchParams.set('v', m[1]); location.replace(u); } }
@@ -296,6 +297,7 @@
     state.calMonth = 2; state.sel = null;
     // 建議／確定分開（2026-12-20 醫師要）：自動預排只是建議（淡色虛線），醫師點過的週六時段才算確定（✓），只有確定的才送出
     state.conf = sv.conf || {}; state.base = sv.base || "A";
+    state.tlOpen = (() => { try { return localStorage.getItem("ortho_paiban_tlopen") !== "0"; } catch (_) { return true; } })();
     const ck = (iso, p) => `${iso}|${p}`;
     const isConf = (iso, p) => Boolean(state.conf[ck(iso, p)]);
     function pad(n) { return String(n).padStart(2, "0"); }
@@ -617,6 +619,13 @@
       document.querySelectorAll(".filter-btn").forEach(b => b.classList.toggle("btn-active", state.filter === b.dataset.filter));
       document.getElementById("sendBtn").textContent = state.view === "send" ? "← 返回排班" : `發送至 Google 日曆 (${evCount})`;
       renderTimeline(visits);
+      const tl = document.getElementById("tlCard"), area0 = document.getElementById("mainArea");
+      if (state.view === "cal") area0.after(tl); else area0.before(tl);   // 小格月曆：放最下面
+      const fold = state.view === "sat" && !state.tlOpen;                  // 週六快排：可收起來
+      document.getElementById("timeline").style.display = fold ? "none" : "";
+      tl.querySelector("#tlHead .muted").style.display = fold ? "none" : "";
+      document.getElementById("tlArrow").textContent = state.view === "sat" ? (fold ? "▸ " : "▾ ") : "";
+      document.getElementById("tlHead").style.cursor = state.view === "sat" ? "pointer" : "";
       const area = document.getElementById("mainArea");
       area.innerHTML = state.view === "send"
         ? renderSendView()
@@ -706,6 +715,13 @@
       save();
       render();
     }));
+
+    document.getElementById("tlHead").addEventListener("click", () => {
+      if (state.view !== "sat") return;
+      state.tlOpen = !state.tlOpen;
+      try { localStorage.setItem("ortho_paiban_tlopen", state.tlOpen ? "1" : "0"); } catch (_) {}
+      render();
+    });
 
     document.querySelectorAll(".filter-btn").forEach(b => b.addEventListener("click", () => {
       state.filter = b.dataset.filter;
