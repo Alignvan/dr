@@ -16,6 +16,7 @@
       --off-bg: #ffe4e6; --off-fg: #be123c; --off-bd: #fda4af;
       --tr-bg: #f3e8ff; --tr-fg: #7e22ce; --tr-bd: #d8b4fe;
       --ok-bg: #d1fae5; --ok-fg: #047857; --wn-bg: #fef3c7; --wn-fg: #b45309;
+      --next-bg: #e7e9f0; --next-sat-bg: #dce5f7; --next-bd: #c2c6d4;
     }
     @media (prefers-color-scheme: dark) {
       :root {
@@ -28,6 +29,7 @@
         --off-bg: rgba(251,113,133,0.18); --off-fg: #fda4af; --off-bd: rgba(251,113,133,0.4);
         --tr-bg: rgba(192,132,252,0.2); --tr-fg: #d8b4fe; --tr-bd: rgba(192,132,252,0.42);
         --ok-bg: rgba(52,211,153,0.18); --ok-fg: #6ee7b7; --wn-bg: rgba(251,191,36,0.2); --wn-fg: #fcd34d;
+        --next-bg: #24222c; --next-sat-bg: #272b40; --next-bd: #48455c;
       }
     }
     * { box-sizing: border-box; }
@@ -76,6 +78,8 @@
     .pill { display: inline-block; padding: 2px 7px; border-radius: 6px; font-weight: 600; }
     .wrap > * { min-width: 0; }
     #mainArea { width: 100%; } .card { max-width: 100%; }
+    .action-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .action-btns button { width: 100%; padding: 11px 12px; font-size: 14px; font-weight: 600; }
     @media (max-width: 700px) {
       body { padding: 10px; }
       .wrap { gap: 12px; }
@@ -83,8 +87,8 @@
       .sticky { position: static; box-shadow: none; }
       h1 { font-size: 17px; }
       .sticky > .row:first-child > .group { width: 100%; }
-      #viewSwitch { flex: 1; } #viewSwitch button { flex: 1; padding: 9px 2px; font-size: 13px; }
-      #sendBtn { width: 100%; padding: 10px; font-size: 14px; }
+      #viewSwitch { width: 100%; } #viewSwitch button { flex: 1; padding: 9px 6px; font-size: 14px; }
+      .action-btns { grid-template-columns: 1fr; }
       .sticky .divider .group { flex-wrap: nowrap; overflow-x: auto; width: 100%; -webkit-overflow-scrolling: touch; }
       .sticky .divider .group > * { flex: none; }
       .sticky .divider button { padding: 8px 11px; }
@@ -99,7 +103,10 @@
     .g-cell { min-height: 92px; cursor: pointer; padding: 3px 2px; border-radius: 6px; border: 1.5px solid transparent; background: var(--bg); display: flex; flex-direction: column; gap: 2px; align-items: stretch; justify-content: flex-start; text-align: center; min-width: 0; }
     .g-cell.empty { background: transparent; }
     .g-cell.sat { background: var(--sat-bg); }
-    .g-cell.sel { border-color: var(--fg); }
+    .g-cell.g-next { background: var(--next-bg); border-color: var(--next-bd); border-style: dashed; }
+    .g-cell.g-next.sat { background: var(--next-sat-bg); }
+    .g-cell.g-next .g-num { color: var(--muted); }
+    .g-cell.sel { border-color: var(--fg); border-style: solid; }
     .g-num { font-size: 12px; font-weight: 700; }
     .g-bar { font-size: 10.5px; font-weight: 700; padding: 2px 1px; border-radius: 3px; white-space: nowrap; overflow: hidden; line-height: 1.25; letter-spacing: -0.3px; }
     .g-blank { visibility: hidden; }
@@ -137,10 +144,6 @@
             <button type="button" data-view="sat">週六快排</button>
             <button type="button" data-view="cal">小格月曆</button>
           </div>
-          <div style="display:flex;flex-direction:column;gap:6px">
-            <button type="button" id="sendBtn" class="btn-primary">發送至 Google 日曆</button>
-            <button type="button" id="lineBtn">發送給助理（LINE）</button>
-          </div>
         </div>
       </div>
 
@@ -163,6 +166,14 @@
 
     <div id="mainArea" class="wrap" style="gap:16px"></div>
 
+    <!-- 發送操作區：移到月曆下方，避免上方太擠（2026-12-20 醫師要） -->
+    <div class="card" id="actionCard">
+      <div class="action-btns">
+        <button type="button" id="sendBtn" class="btn-primary">發送至 Google 日曆</button>
+        <button type="button" id="lineBtn">發送給助理（LINE）</button>
+      </div>
+    </div>
+
     <!-- 週六間隔：週六快排在上面、可收起來；小格月曆放最下面（2026-12-20 醫師要） -->
     <div class="card" id="tlCard">
       <div class="row" id="tlHead" style="margin-bottom:6px">
@@ -175,7 +186,7 @@
 
   <script>
     // GitHub 讓手機留舊網頁最多 10 分鐘 → 打開時偷看最新版，版本不同就換新（改網頁時 VER 要改）
-    const VER = '2026-12-20k';
+    const VER = '2026-12-20l';
     fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
       const m = t.match(/const VER = '([^']+)'/);
       if (m && m[1] !== VER) { const u = new URL(location.href); if (u.searchParams.get('v') !== m[1]) { u.searchParams.set('v', m[1]); location.replace(u); } }
@@ -186,6 +197,24 @@
       sat_pm: { "欣樂": "14:30–17:30", "柏亞": "14:30–17:30" },
       wd_pm:  { "君悅": "14:30–17:30", "柏亞": "14:30–17:30" }
     };
+    // 2026 年 12 月既定班表（唯讀，顯示已定案；2026-12-20 醫師要）
+    const DEC_FIXED = {
+      "2026-12-05": { mode: "open", am: null, pm: "柏亞" },
+      "2026-12-12": { mode: "open", am: null, pm: null },
+      "2026-12-19": { mode: "open", am: "君悅", pm: null },
+      "2026-12-26": { mode: "open", am: null, pm: null }
+    };
+    const DEC_DAYS = {
+      "2026-12-25": { t: "off", l: "行憲紀念日" },
+      "2026-12-29": { t: "trip", l: "休假" },
+      "2026-12-30": { t: "trip", l: "休假・君悅休" },
+      "2026-12-31": { t: "trip", l: "休假・柏亞休" }
+    };
+    const CAL_MONTHS = [
+      { y: 2026, m: 12 },
+      { y: 2027, m: 1 }, { y: 2027, m: 2 }, { y: 2027, m: 3 },
+      { y: 2027, m: 4 }, { y: 2027, m: 5 }, { y: 2027, m: 6 }, { y: 2027, m: 7 }
+    ];
     const JAN_FIXED = {
       "2027-01-02": { mode: "holiday", label: "元旦連假休" },
       "2027-01-09": { mode: "open", am: "君悅", pm: "欣樂", amSub: "已約7人", pmSub: "已約12人・88%" },
@@ -297,7 +326,7 @@
     const sv = loadSaved();
     let state = { view: "cal", lastView: "cal", sched: sv.sched, wdLeave: sv.wdLeave || {}, wdExtra: sv.wdExtra || {}, preset: sv.old ? null : "A", filter: "ALL", notice: "" };
     // 2026-12-20 醫師試過三種月曆版面，只留小格月曆（同紫弦跟診板）；一天一列、大表格拿掉
-    state.calMonth = 2; state.sel = null;
+    state.calIdx = 2; state.sel = null;
     // 建議／確定分開（2026-12-20 醫師要）：自動預排只是建議（淡色虛線），醫師點過的週六時段才算確定（✓），只有確定的才送出
     state.conf = sv.conf || {}; state.base = sv.base || "A";
     state.tlOpen = (() => { try { return localStorage.getItem("ortho_paiban_tlopen") !== "0"; } catch (_) { return true; } })();
@@ -307,7 +336,7 @@
     function md(iso) { const [,m,d] = iso.split("-"); return `${+m}/${+d}`; }
     function wdName(iso) { return "日一二三四五六"[new Date(iso+"T00:00:00").getDay()]; }
     function wdiff(a, b) { return Math.round((new Date(b+"T00:00:00") - new Date(a+"T00:00:00")) / 604800000); }
-    function getE(iso) { return JAN_FIXED[iso] || state.sched[iso]; }
+    function getE(iso) { return DEC_FIXED[iso] || JAN_FIXED[iso] || state.sched[iso]; }
 
     function calc() {
       const visits = { "君悅": [], "欣樂": [], "柏亞": [] };
@@ -375,7 +404,8 @@
       return evs;
     }
 
-    function badgesHtml(m) {
+    function badgesHtml(m, y) {
+      if (y === 2026 && m === 12) return `<span class="badge" style="border:1px solid var(--line);color:var(--muted)">已定案</span>`;
       if (m === 1) return `<span class="badge" style="border:1px solid var(--line);color:var(--muted)">已定案（基準）</span>`;
       const cnt = mCount(m);
       const mk = (name, d, target, exact) => {
@@ -457,16 +487,17 @@
     }
 
     // 小格月曆：一格一天只放小色條，點日子在下面跳出那天的按鈕
-    function gridBars(iso, col, m, slot) {
-      const isJan = m === 1;
+    function gridBars(iso, col, y, m, slot) {
+      const isFixed = (y === 2026 && m === 12) || (y === 2027 && m === 1);
       const bar = (txt, cls, clinic, warn) => `<div class="g-bar ${cls} ${state.filter !== 'ALL' && state.filter !== clinic ? 'dim' : ''} ${warn ? 'g-warn' : ''}">${txt}</div>`;
       if (col === 5) {
         const e = getE(iso);
-        if (e.mode === "holiday") return bar(isJan ? e.label : (HOL_SATS[iso] || "休"), "chip-off");
-        if (e.mode === "leave") return bar(isJan ? e.label : "請假", "chip-tr");
+        if (!e) return "";
+        if (e.mode === "holiday") return bar(isFixed ? e.label : (HOL_SATS[iso] || "休"), "chip-off");
+        if (e.mode === "leave") return bar(isFixed ? e.label : "請假", "chip-tr");
         return [["am", "早"], ["pm", "午"]].map(([p, pl]) => {
           const v = e[p], info = slot[`${iso}|${p}`];
-          if (!isJan) return `<button type="button" data-act="cycle" data-iso="${iso}" data-p="${p}" class="g-bar g-tap ${v ? CLS[v] : 'chip-rest'} ${state.filter !== 'ALL' && state.filter !== v ? 'dim' : ''} ${info && info.warn ? 'g-warn' : ''} ${isConf(iso, p) ? 'cf' : 'sug'}">${isConf(iso, p) ? '✓' : ''}${pl}${v || '休'}</button>`;
+          if (!isFixed) return `<button type="button" data-act="cycle" data-iso="${iso}" data-p="${p}" class="g-bar g-tap ${v ? CLS[v] : 'chip-rest'} ${state.filter !== 'ALL' && state.filter !== v ? 'dim' : ''} ${info && info.warn ? 'g-warn' : ''} ${isConf(iso, p) ? 'cf' : 'sug'}">${isConf(iso, p) ? '✓' : ''}${pl}${v || '休'}</button>`;
           return v ? bar(pl + v, CLS[v], v, info && info.warn) : bar(pl + "休", "chip-rest");
         }).join("");
       }
@@ -475,8 +506,8 @@
       const twoRows = (pmC, evC) => (!pmC && !evC) ? "" : (pmC ? bar("午" + pmC, CLS[pmC], pmC) : blank) + (evC ? bar("晚" + evC, CLS[evC], evC) : blank);
       const fixedPm = fw => fw && fw.label.includes("午") ? fw.c : null;
       const fixedEv = fw => fw && fw.label.includes("晚") ? fw.c : null;
-      if (isJan) {
-        const jd = JAN_DAYS[iso];
+      if (isFixed) {
+        const jd = y === 2026 ? DEC_DAYS[iso] : JAN_DAYS[iso];
         if (jd && jd.t === "work") return twoRows("君悅", "君悅");
         if (jd) return bar(jd.l, jd.t === "trip" ? "chip-tr" : "chip-off");
         const fw = FIXED_WD[col + 1];
@@ -501,11 +532,11 @@
 
     function gridPanel(iso, slot) {
       if (!iso) return `<div class="g-panel"><div class="muted">點上面月曆的日子，這裡會出現那天可以按的按鈕</div></div>`;
-      const dt = new Date(iso + "T00:00:00"), col = (dt.getDay() + 6) % 7, m = dt.getMonth() + 1;
+      const dt = new Date(iso + "T00:00:00"), col = (dt.getDay() + 6) % 7, y = dt.getFullYear(), m = dt.getMonth() + 1;
       const title = `<div class="g-ptitle">${md(iso)}（${wdName(iso)}）${iso === "2027-03-27" ? ' <span class="muted" style="font-weight:400">下週清明</span>' : ''}</div>${yiwenHint(iso)}`;
       let body = "";
-      if (m === 1) {
-        body = `<div class="g-big">${gridBars(iso, col, m, slot) || '<div class="muted">沒有門診</div>'}</div><div class="muted">1 月已固定，不能改</div>`;
+      if ((y === 2026 && m === 12) || (y === 2027 && m === 1)) {
+        body = `<div class="g-big">${gridBars(iso, col, y, m, slot) || '<div class="muted">沒有門診</div>'}</div><div class="muted">${y === 2026 ? '2026 年 12 月' : '1 月'}已定案，不能改</div>`;
       } else if (col === 5) {
         const e = state.sched[iso];
         if (e.mode === "holiday") {
@@ -540,22 +571,34 @@
     }
 
     function renderGridMonth(slot) {
-      const y = 2027, m = state.calMonth;
+      const idx = state.calIdx, { y, m } = CAL_MONTHS[idx];
       const last = new Date(y, m, 0).getDate(), offset = (new Date(y, m - 1, 1).getDay() + 6) % 7;
       let cells = "一二三四五六日".split("").map((w, i) => `<div class="g-wk ${i >= 5 ? 'we' : ''}">${w}</div>`).join("");
       for (let i = 0; i < offset; i++) cells += `<div class="g-cell empty ${i === 0 ? 'nar' : ''}"></div>`;
-      for (let d = 1; d <= last; d++) {
-        const iso = `${y}-${pad(m)}-${pad(d)}`, col = (offset + d - 1) % 7;
-        const red = HOL_DAYS[iso] || (JAN_DAYS[iso] && JAN_DAYS[iso].t === "off");
-        cells += `<div class="g-cell ${col === 5 ? 'sat' : ''} ${col === 0 || col === 6 ? 'nar' : ''} ${state.sel === iso ? 'sel' : ''}" data-act="pick" data-iso="${iso}"><div class="g-num" style="${red ? 'color:var(--off-fg)' : ''}">${d}${LU_AM.has(iso) ? '<span class="g-lu">呂</span>' : ''}${YIWEN[iso.slice(0, 7)] && YIWEN[iso.slice(0, 7)].ok[iso] ? '<span class="g-yw">宜</span>' : ''}</div>${gridBars(iso, col, m, slot)}</div>`;
+      const shown = new Set();
+      const mkCell = (cy, cm, d, isNext) => {
+        const iso = `${cy}-${pad(cm)}-${pad(d)}`;
+        const col = (new Date(cy, cm - 1, d).getDay() + 6) % 7;
+        shown.add(iso);
+        const red = HOL_DAYS[iso] || (DEC_DAYS[iso] && DEC_DAYS[iso].t === "off") || (JAN_DAYS[iso] && JAN_DAYS[iso].t === "off");
+        const numTxt = isNext && d === 1 ? `${cm}/1` : `${d}`;
+        return `<div class="g-cell ${col === 5 ? 'sat' : ''} ${col === 0 || col === 6 ? 'nar' : ''} ${isNext ? 'g-next' : ''} ${state.sel === iso ? 'sel' : ''}" data-act="pick" data-iso="${iso}"><div class="g-num" style="${red ? 'color:var(--off-fg)' : ''}">${numTxt}${LU_AM.has(iso) ? '<span class="g-lu">呂</span>' : ''}${YIWEN[iso.slice(0, 7)] && YIWEN[iso.slice(0, 7)].ok[iso] ? '<span class="g-yw">宜</span>' : ''}</div>${gridBars(iso, col, cy, cm, slot)}</div>`;
+      };
+      for (let d = 1; d <= last; d++) cells += mkCell(y, m, d, false);
+      const rem = (7 - (offset + last) % 7) % 7;
+      // 底部跨到下個月：補滿最後一排；若剛好週日結束（rem === 0）則多加一排下個月（2026-12-20 醫師要）
+      if (idx + 1 < CAL_MONTHS.length) {
+        const { y: ny, m: nm } = CAL_MONTHS[idx + 1];
+        const nextCnt = rem === 0 ? 7 : rem;
+        for (let d = 1; d <= nextCnt; d++) cells += mkCell(ny, nm, d, true);
+      } else {
+        for (let i = 0; i < rem; i++) cells += `<div class="g-cell empty ${(offset + last + i) % 7 === 6 ? 'nar' : ''}"></div>`;
       }
-      const tail = (7 - (offset + last) % 7) % 7;
-      for (let i = 0; i < tail; i++) cells += `<div class="g-cell empty ${(offset + last + i) % 7 === 6 ? 'nar' : ''}"></div>`;
-      const nav = (to, txt) => `<button type="button" data-act="mon" data-m="${to}" ${to < 1 || to > MONTHS.length ? 'disabled' : ''}>${txt}</button>`;
-      const selOk = state.sel && state.sel.startsWith(`${y}-${pad(m)}-`) ? state.sel : null;
+      const nav = (to, txt) => `<button type="button" data-act="mon" data-m="${to}" ${to < 0 || to >= CAL_MONTHS.length ? 'disabled' : ''}>${txt}</button>`;
+      const selOk = state.sel && shown.has(state.sel) ? state.sel : null;
       return `<section class="card">
-        <div class="g-nav">${nav(m - 1, "‹ 上月")}<h2>${y} 年 ${m} 月</h2>${nav(m + 1, "下月 ›")}</div>
-        <div style="margin-top:8px">${badgesHtml(m)}</div>
+        <div class="g-nav">${nav(idx - 1, "‹ 上月")}<h2>${y} 年 ${m} 月</h2>${nav(idx + 1, "下月 ›")}</div>
+        <div style="margin-top:8px">${badgesHtml(m, y)}</div>
         <div class="muted" style="margin-top:6px">淡色虛線＝建議（不算數）；點一下＝確定 ✓（才會送出），再點換診所</div>
         <div class="g-grid">${cells}</div>
         ${gridPanel(selOk, slot)}
@@ -688,8 +731,10 @@
       document.querySelectorAll(".filter-btn").forEach(b => b.classList.toggle("btn-active", state.filter === b.dataset.filter));
       document.getElementById("sendBtn").textContent = state.view === "send" ? "← 返回排班" : `發送至 Google 日曆 (${evCount})`;
       renderTimeline(visits);
-      const tl = document.getElementById("tlCard"), area0 = document.getElementById("mainArea");
-      if (state.view === "cal") area0.after(tl); else area0.before(tl);   // 小格月曆：放最下面
+      const tl = document.getElementById("tlCard"), area0 = document.getElementById("mainArea"), actCard = document.getElementById("actionCard");
+      area0.after(actCard);
+      actCard.style.display = (state.view === "send" || state.view === "line") ? "none" : "";
+      if (state.view === "cal") actCard.after(tl); else area0.before(tl);   // 小格月曆：發送鈕在月曆下、週六間隔放最下面
       tl.style.display = state.view === "line" ? "none" : "";             // 發送給助理：不用看間隔
       const fold = state.view === "sat" && !state.tlOpen;                  // 週六快排：可收起來
       document.getElementById("timeline").style.display = fold ? "none" : "";
@@ -735,7 +780,7 @@
       if (act === "line-all") { state.line.all = btn.checked; state.line.text = null; render(); return; }
       if (act === "line-go") { lineGo(); return; }
       if (act === "pick") { state.sel = state.sel === iso ? null : iso; render(); return; }
-      if (act === "mon") { state.calMonth = +btn.dataset.m; state.sel = null; render(); return; }
+      if (act === "mon") { state.calIdx = +btn.dataset.m; state.sel = null; render(); return; }
       if (act === "back") { state.view = state.lastView || "cal"; state.notice = ""; }
       else if (act === "confirm-send") {
         try { await navigator.clipboard.writeText(exportTxt()); } catch (_) {}
