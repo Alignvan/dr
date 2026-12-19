@@ -104,6 +104,8 @@
     .g-bar { font-size: 10.5px; font-weight: 700; padding: 2px 1px; border-radius: 3px; white-space: nowrap; overflow: hidden; line-height: 1.25; letter-spacing: -0.3px; }
     .g-blank { visibility: hidden; }
     .g-lu { margin-left: 3px; padding: 0 4px; border-radius: 4px; font-size: 10px; background: var(--xl-bg); color: var(--xl-fg); border: 1px solid var(--xl-bd); }
+    .g-yw { margin-left: 3px; padding: 0 4px; border-radius: 4px; font-size: 10px; background: var(--by-bg); color: var(--by-fg); border: 1px solid var(--by-bd); }
+    .g-ywhint { font-size: 13px; font-weight: 600; color: var(--by-fg); }
     .g-luhint { font-size: 13px; font-weight: 600; color: var(--xl-fg); }
     .g-cell.nar .g-bar { font-size: 9px; letter-spacing: -0.5px; padding: 2px 0; }
     .g-tap { width: 100%; min-height: 36px; padding: 4px 2px; font-size: 14px; font-weight: 700; border-radius: 6px; margin: 1px 0; }
@@ -166,7 +168,7 @@
 
   <script>
     // GitHub 讓手機留舊網頁最多 10 分鐘 → 打開時偷看最新版，版本不同就換新（改網頁時 VER 要改）
-    const VER = '2026-12-20f';
+    const VER = '2026-12-20g';
     fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
       const m = t.match(/const VER = '([^']+)'/);
       if (m && m[1] !== VER) { const u = new URL(location.href); if (u.searchParams.get('v') !== m[1]) { u.searchParams.set('v', m[1]); location.replace(u); } }
@@ -218,6 +220,14 @@
     const CYCLE_AM = ["君悅", "欣樂", null];
     const CYCLE_PM = ["欣樂", "柏亞", null];
 
+    // 欣樂（欣美）宜汶在 LINE 說可以的週六時段（2026-12-20 醫師要）：優先順序最高、蓋過呂醫師，間隔照樣權衡。
+    // 有寫的月份，欣樂只排 ok 裡的時段；fixed = 醫師已跟宜汶說好的，直接排定。醫師把對話截圖／匯出丟雜事 → Claude 更新這裡。
+    const YIWEN = {
+      "2027-02": { src: "12/19 宜汶：目前就 20 早午可以；醫師：先加 2/20 早上（2/13 下午還在問）", ok: { "2027-02-20": ["am", "pm"] }, fixed: { "2027-02-20": { am: "欣樂" } } }
+    };
+    function yiwen(iso, p) { const m = YIWEN[iso.slice(0, 7)]; if (!m) return null; return (m.ok[iso] || []).includes(p) ? "ok" : "no"; }
+    function yiwenFixed(iso) { const m = YIWEN[iso.slice(0, 7)]; return (m && m.fixed && m.fixed[iso]) || null; }
+
     // 自動預排（2026-12-20 醫師要兩個版本）：一個一個週六往下試，留分數最好的 300 種排法
     // 扣分：每月君悅 2、欣樂 2、柏亞 ≥1 沒達到；間隔太近或太久（7～8 週扣很重）；呂醫師早上排欣樂；每多上一個週六（wSat）
     function autoPlan(wSat) {
@@ -236,21 +246,23 @@
       };
       const monthPen = (cnt, mo) => {
         const n = k => cnt[mo + k] || 0;
-        return 100 * Math.abs(n("君悅") - 2) + 100 * Math.abs(n("欣樂") - 2) + (n("柏亞") === 0 ? 100 : 20 * (n("柏亞") - 1)) + (n("欣樂am") === 2 || n("欣樂pm") === 2 ? 3 : 0);
+        return 150 * Math.abs(n("君悅") - 2) + 150 * Math.abs(n("欣樂") - 2) + (n("柏亞") === 0 ? 150 : 20 * (n("柏亞") - 1)) + (n("欣樂am") === 2 || n("欣樂pm") === 2 ? 3 : 0);
       };
       let beam = [{ cost: 0, hist: base, pick: {}, cnt: {} }];
       sats.forEach((iso, idx) => {
         const mo = iso.slice(0, 7), next = [];
-        beam.forEach(st => OPTS.forEach(([am, pm]) => {
+        const fx = yiwenFixed(iso);
+        const opts = fx ? OPTS.filter(([am, pm]) => (!fx.am || am === fx.am) && (!fx.pm || pm === fx.pm)) : OPTS;
+        beam.forEach(st => opts.forEach(([am, pm]) => {
           let c = st.cost; const hist = { ...st.hist }, cnt = { ...st.cnt };
           [[am, "am"], [pm, "pm"]].forEach(([cl, p]) => {
             if (!cl) return;
             c += gapCost(cl, hist[cl], iso);
             hist[cl] = [...hist[cl], iso];
             cnt[mo + cl] = (cnt[mo + cl] || 0) + 1;
-            if (cl === "欣樂") cnt[mo + "欣樂" + p] = (cnt[mo + "欣樂" + p] || 0) + 1;
+            if (cl === "欣樂") { cnt[mo + "欣樂" + p] = (cnt[mo + "欣樂" + p] || 0) + 1; if (yiwen(iso, p) === "no") c += 400; }
           });
-          if (LU_AM.has(iso)) { if (am === "欣樂") c += 60; if (am === "君悅") c -= 8; }
+          if (LU_AM.has(iso) && yiwen(iso, "am") !== "ok") { if (am === "欣樂") c += 60; if (am === "君悅") c -= 8; }
           if (am || pm) c += wSat;
           next.push({ cost: c, hist, pick: { ...st.pick, [iso]: [am, pm] }, cnt });
         }));
@@ -306,7 +318,9 @@
             else if (g2 !== null) { txt = g1 === 1 ? `連週・批 ${g2} 週` : `回診 ${g2} 週`; warn = g1 === 1 || g2 >= 6; }
             else if (g1 !== null) { txt = `距前 ${g1} 週`; warn = g1 === 1; }
           }
-          if (c === "欣樂" && p === "am" && LU_AM.has(iso)) { warn = true; txt = "撞呂醫師" + (txt ? "・" + txt : ""); }
+          const yw = c === "欣樂" ? yiwen(iso, p) : null;
+          if (yw === "no") { warn = true; txt = "宜汶沒說可以" + (txt ? "・" + txt : ""); }
+          else if (c === "欣樂" && p === "am" && LU_AM.has(iso) && yw !== "ok") { warn = true; txt = "撞呂醫師" + (txt ? "・" + txt : ""); }
           const r = { iso, p, pl, g1, g2, txt, warn };
           list.push(r);
           slot[`${iso}|${p}`] = r;
@@ -415,7 +429,7 @@
           const e = getE(iso);
           const cls = e.mode === "holiday" ? "hol" : (e.mode === "leave" ? "trip" : "");
           return `<div class="sat-day ${cls}">
-            <div class="day-head" style="margin-bottom:0"><span>${md(iso)}（六）${LU_AM.has(iso)?' <span class="g-lu">呂醫師早</span>':''}${iso==="2027-03-27"?' <span class="muted" style="font-weight:400">下週清明</span>':''}</span>${satHeaderAction(iso, e, isJan)}</div>
+            <div class="day-head" style="margin-bottom:0"><span>${md(iso)}（六）${LU_AM.has(iso)?' <span class="g-lu">呂醫師早</span>':''}${YIWEN[iso.slice(0,7)]&&YIWEN[iso.slice(0,7)].ok[iso]?' <span class="g-yw">宜汶可</span>':''}${iso==="2027-03-27"?' <span class="muted" style="font-weight:400">下週清明</span>':''}</span>${satHeaderAction(iso, e, isJan)}</div>
             <div>${satSlotButtons(iso, e, slot, isJan)}</div>
           </div>`;
         }).join("");
@@ -460,10 +474,20 @@
       return twoRows(state.wdExtra[iso] || fixedPm(fw), fixedEv(fw));
     }
 
+    function yiwenHint(iso) {
+      const m = YIWEN[iso.slice(0, 7)], fx = yiwenFixed(iso), h = [];
+      if (m && new Date(iso + "T00:00:00").getDay() === 6) {
+        const ok = (m.ok[iso] || []).map(p => p === "am" ? "早" : "午").join("、");
+        h.push(ok ? `<div class="g-ywhint">宜汶說這天欣樂${ok}可以（最優先）${fx ? `；已說好：${fx.am ? "早上" : ""}${fx.pm ? "下午" : ""}欣樂` : ""}</div>` : `<div class="g-ywhint">宜汶說這個月欣樂沒有這天（${m.src}）</div>`);
+      }
+      if (LU_AM.has(iso)) h.push(yiwen(iso, "am") === "ok" ? '<div class="g-luhint">呂醫師這天早上也有診，但宜汶說欣樂早上可以 → 照宜汶</div>' : '<div class="g-luhint">欣樂這天早上是呂醫師的診 → 早上建議排君悅，不要排欣樂</div>');
+      return h.join("");
+    }
+
     function gridPanel(iso, slot) {
       if (!iso) return `<div class="g-panel"><div class="muted">點上面月曆的日子，這裡會出現那天可以按的按鈕</div></div>`;
       const dt = new Date(iso + "T00:00:00"), col = (dt.getDay() + 6) % 7, m = dt.getMonth() + 1;
-      const title = `<div class="g-ptitle">${md(iso)}（${wdName(iso)}）${iso === "2027-03-27" ? ' <span class="muted" style="font-weight:400">下週清明</span>' : ''}</div>${LU_AM.has(iso) ? '<div class="g-luhint">欣樂這天早上是呂醫師的診 → 早上建議排君悅，不要排欣樂</div>' : ''}`;
+      const title = `<div class="g-ptitle">${md(iso)}（${wdName(iso)}）${iso === "2027-03-27" ? ' <span class="muted" style="font-weight:400">下週清明</span>' : ''}</div>${yiwenHint(iso)}`;
       let body = "";
       if (m === 1) {
         body = `<div class="g-big">${gridBars(iso, col, m, slot) || '<div class="muted">沒有門診</div>'}</div><div class="muted">1 月已固定，不能改</div>`;
@@ -505,7 +529,7 @@
       for (let d = 1; d <= last; d++) {
         const iso = `${y}-${pad(m)}-${pad(d)}`, col = (offset + d - 1) % 7;
         const red = HOL_DAYS[iso] || (JAN_DAYS[iso] && JAN_DAYS[iso].t === "off");
-        cells += `<div class="g-cell ${col === 5 ? 'sat' : ''} ${col === 0 || col === 6 ? 'nar' : ''} ${state.sel === iso ? 'sel' : ''}" data-act="pick" data-iso="${iso}"><div class="g-num" style="${red ? 'color:var(--off-fg)' : ''}">${d}${LU_AM.has(iso) ? '<span class="g-lu">呂</span>' : ''}</div>${gridBars(iso, col, m, slot)}</div>`;
+        cells += `<div class="g-cell ${col === 5 ? 'sat' : ''} ${col === 0 || col === 6 ? 'nar' : ''} ${state.sel === iso ? 'sel' : ''}" data-act="pick" data-iso="${iso}"><div class="g-num" style="${red ? 'color:var(--off-fg)' : ''}">${d}${LU_AM.has(iso) ? '<span class="g-lu">呂</span>' : ''}${YIWEN[iso.slice(0, 7)] && YIWEN[iso.slice(0, 7)].ok[iso] ? '<span class="g-yw">宜</span>' : ''}</div>${gridBars(iso, col, m, slot)}</div>`;
       }
       const tail = (7 - (offset + last) % 7) % 7;
       for (let i = 0; i < tail; i++) cells += `<div class="g-cell empty ${(offset + last + i) % 7 === 6 ? 'nar' : ''}"></div>`;
