@@ -82,6 +82,34 @@
     .timeline-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
     .timeline-row:last-child { border-bottom: none; }
     .pill { display: inline-block; padding: 2px 7px; border-radius: 6px; font-weight: 600; }
+    .wrap > * { min-width: 0; }
+    .m-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+    .m-week { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+    .m-day { display: flex; gap: 10px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+    .m-day:last-child { border-bottom: none; }
+    .m-day.sat { background: var(--sat-bg); } .m-day.hol { background: var(--hol-bg); } .m-day.trip { background: var(--trip-bg); }
+    .m-date { width: 62px; flex: none; font-weight: 600; font-size: 14px; }
+    .m-date .muted { font-size: 12px; font-weight: 400; }
+    .m-date .btn-link { padding: 6px 0 0; font-size: 12px; }
+    .m-body { flex: 1; min-width: 0; }
+    .m-body .slot { padding: 10px; font-size: 14px; }
+    .m-body .ex-btn { padding: 9px 6px; font-size: 13px; }
+    .m-body .wd-btn { padding: 8px 6px; font-size: 13px; border-color: var(--line); }
+    @media (max-width: 700px) {
+      body { padding: 10px; }
+      .wrap { gap: 12px; }
+      .card { padding: 12px; }
+      .sticky { position: static; box-shadow: none; }
+      h1 { font-size: 17px; }
+      .sticky > .row:first-child > .group { width: 100%; }
+      #viewSwitch { flex: 1; } #viewSwitch button { flex: 1; padding: 9px 6px; }
+      #sendBtn { width: 100%; padding: 10px; font-size: 14px; }
+      .sticky .divider .group { flex-wrap: nowrap; overflow-x: auto; width: 100%; -webkit-overflow-scrolling: touch; }
+      .sticky .divider .group > * { flex: none; }
+      .sticky .divider button { padding: 8px 11px; }
+      .sat-day .slot { padding: 10px; font-size: 14px; }
+      .sat-day .btn-link { padding: 6px 4px; font-size: 13px; }
+    }
     .ev-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); font-size: 13px; }
   </style>
 </head>
@@ -379,6 +407,7 @@
       const offset = (first.getDay() + 6) % 7;
       const cells = Math.ceil((offset + last) / 7) * 7;
       const wds = ["一","二", isJan ? "三" : "三（可加午君悅）", isJan ? "四" : "四（可加午柏亞）", "五", isJan ? "六（已固定）" : "六（點方塊切換）", "日"];
+      if (isMobile()) return renderMonthList(year, month, slot, offset, last);
       let html = `<table><thead><tr>${wds.map((w,i)=>`<th class="${i===5?'sat':(i===2||i===3?'wd-ex':'')}">${w}</th>`).join("")}</tr></thead><tbody>`;
 
       for (let i = 0; i < cells; i++) {
@@ -387,6 +416,36 @@
         if (d < 1 || d > last) {
           html += `<td class="${col===5?'sat':''}" style="opacity:0.25"></td>`;
         } else {
+          const c = dayCell(year, month, d, col, slot);
+          html += `<td class="${c.tdCls}"><div class="day-head"><span style="${c.dStyle}">${month}/${d}${c.note}</span>${c.act}</div>${c.body}</td>`;
+        }
+        if (i % 7 === 6) html += "</tr>";
+      }
+      html += "</tbody></table>";
+      return `<section class="card"><div class="row"><h2>${year} 年 ${month} 月</h2>${badgesHtml(month)}</div><div class="table-wrap">${html}</div></section>`;
+    }
+
+    // 手機版：一週一張卡、一天一列（2026-12-19 醫師要：手機月曆太寬難用）
+    function isMobile() { return window.matchMedia("(max-width: 700px)").matches; }
+    function renderMonthList(year, month, slot, offset, last) {
+      let weeks = "", rows = "";
+      for (let d = 1; d <= last; d++) {
+        const col = (offset + d - 1) % 7;
+        const c = dayCell(year, month, d, col, slot);
+        if (c.body || c.act) {
+          rows += `<div class="m-day ${c.tdCls}"><div class="m-date"><span style="${c.dStyle}">${month}/${d}</span><span class="muted">（${"一二三四五六日"[col]}）</span>${c.note ? `<div>${c.note}</div>` : ""}${c.act ? `<div>${c.act}</div>` : ""}</div><div class="m-body">${c.body}</div></div>`;
+        }
+        if (col === 6 || d === last) {
+          if (rows) weeks += `<div class="m-week">${rows}</div>`;
+          rows = "";
+        }
+      }
+      const tip = month === 1 ? "1 月已固定" : "週六點方塊切換；週三／四可加午診；平日點診所名標請假";
+      return `<section class="card"><div class="row"><h2>${year} 年 ${month} 月</h2></div><div style="margin-top:8px">${badgesHtml(month)}</div><div class="muted" style="margin-top:6px">${tip}</div><div class="m-list">${weeks}</div></section>`;
+    }
+
+    function dayCell(year, month, d, col, slot) {
+          const isJan = month === 1;
           const iso = `${year}-${pad(month)}-${pad(d)}`;
           const isSat = col === 5, e = isSat ? getE(iso) : null;
           const jd = isJan ? JAN_DAYS[iso] : null, hol = !isJan ? HOL_DAYS[iso] : null;
@@ -431,12 +490,8 @@
           }
 
           const dStyle = (hol || (jd && jd.t === "off")) ? "color:var(--off-fg)" : (((jd && jd.t === "trip") || wdOff) ? "color:var(--tr-fg)" : "");
-          html += `<td class="${tdCls}"><div class="day-head"><span style="${dStyle}">${month}/${d}${iso==="2027-03-27"?' <span class="muted" style="font-weight:400">下週清明</span>':''}</span>${act}</div>${body}</td>`;
-        }
-        if (i % 7 === 6) html += "</tr>";
-      }
-      html += "</tbody></table>";
-      return `<section class="card"><div class="row"><h2>${year} 年 ${month} 月</h2>${badgesHtml(month)}</div><div class="table-wrap">${html}</div></section>`;
+          const note = iso==="2027-03-27" ? ' <span class="muted" style="font-weight:400">下週清明</span>' : '';
+          return { tdCls, act, body, dStyle, note };
     }
 
     function exportTxt() {
@@ -569,6 +624,8 @@
       render();
     }));
 
+    let lastMobile = isMobile();
+    window.addEventListener("resize", () => { if (isMobile() !== lastMobile) { lastMobile = isMobile(); render(); } });
     render();
   </script>
 </body>
