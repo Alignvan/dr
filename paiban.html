@@ -197,7 +197,7 @@
 
   <script>
     // GitHub 讓手機留舊網頁最多 10 分鐘 → 打開時偷看最新版，版本不同就換新（改網頁時 VER 要改）
-    const VER = '2026-12-20r';
+    const VER = '2026-12-20s';
     fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
       const m = t.match(/const VER = '([^']+)'/);
       if (m && m[1] !== VER) { const u = new URL(location.href); if (u.searchParams.get('v') !== m[1]) { u.searchParams.set('v', m[1]); location.replace(u); } }
@@ -630,20 +630,25 @@
     const API = 'https://script.google.com/macros/s/AKfycby8MsLEAkGO_SRgHMQFzlC0l-1leYhMgbVq7SzHGZt1dJY9hLu-wJzJ3oZNEySo6T2V/exec';
     const ASSIST = [   // to = Mac 助理LINE.py 認的名字
       { id: "by", to: "柏亞 育嬋", label: "柏亞 育嬋", clinic: "柏亞", hi: "育嬋好" },
+      { id: "by2", to: "柏亞 倩", label: "柏亞 倩", clinic: "柏亞", sk: "柏亞 倩", hi: "倩好" },   // 2026-12-20 醫師：倩是柏亞的
       { id: "jy", to: "君悅 湘婷", label: "君悅 湘婷", clinic: "君悅", hi: "湘婷好" },
+      { id: "zx", to: "跟診 紫弦", label: "跟診 紫弦（君悅＋柏亞的週六）", clinic: "君悅、柏亞", clinics: ["君悅", "柏亞"], satOnly: true, sk: "紫弦", hi: "紫弦好" },   // 2026-12-20 醫師要
       { id: "me", to: "醫師", label: "傳給我自己（測試）", clinic: "柏亞", test: true }
     ];
     const SENT_KEY = "ortho_paiban_linesent";
     function lineSent() { try { return JSON.parse(localStorage.getItem(SENT_KEY) || "{}"); } catch (_) { return {}; } }
     function evKey(ev) { return `${ev.iso}|${ev.kind}|${ev.clinic}`; }
+    function aSk(a) { return a.sk || a.clinic; }                  // 記「傳過了」用的名字：一般助理＝診所名，紫弦＝紫弦
+    function aHas(a, ev) { return (a.clinics || [a.clinic]).includes(ev.clinic) && (!a.satOnly || ev.kind.startsWith("週六")); }
     function lineEvents(a, all) {
-      const sent = lineSent()[a.clinic] || {};
-      return pendingEvents().filter(ev => ev.clinic === a.clinic && (all || !sent[evKey(ev)]));
+      const sent = lineSent()[aSk(a)] || {};
+      return pendingEvents().filter(ev => aHas(a, ev) && (all || !sent[evKey(ev)]));
     }
     function lineText(a, all) {
       const evs = lineEvents(a, all);
       if (!evs.length) return "";
-      const lines = evs.map(ev => `・${md(ev.iso)}（${wdName(ev.iso)}）${ev.kind.startsWith("週六") ? (ev.kind === "週六早" ? "早上" : "下午") : "下午"} ${ev.time}`);
+      const lines = evs.map(ev => `・${md(ev.iso)}（${wdName(ev.iso)}）${ev.kind.startsWith("週六") ? (ev.kind === "週六早" ? "早上" : "下午") : "下午"} ${ev.time}${a.clinics ? " " + ev.clinic : ""}`);
+      if (a.satOnly) return `${a.hi}，我是謝醫師。\n2027 年週六我加了這幾診，再麻煩妳跟診：\n${lines.join("\n")}\n謝謝！`;
       const body = `${a.test ? "（測試，原本要傳給" + ASSIST[0].label + "）\n" : ""}${a.test ? ASSIST[0].hi : a.hi}，我是謝醫師。\n2027 年我想加這幾診（${a.clinic}），再麻煩幫我開診：\n${lines.join("\n")}\n謝謝！`;
       return body;
     }
@@ -657,7 +662,7 @@
       const L = state.line || (state.line = { who: "by", all: false, text: null, msg: "" });
       const a = ASSIST.find(x => x.id === L.who);
       if (L.text === null) L.text = lineText(a, L.all || a.test);
-      const sentN = a.test ? 0 : pendingEvents().filter(ev => ev.clinic === a.clinic).length - lineEvents(a, false).length;
+      const sentN = a.test ? 0 : pendingEvents().filter(ev => aHas(a, ev)).length - lineEvents(a, false).length;
       const radios = ASSIST.map(x => `<label class="line-opt ${x.id === L.who ? 'on' : ''} ${x.off ? 'off' : ''}"><input type="radio" name="lw" data-act="line-who" data-id="${x.id}" ${x.id === L.who ? 'checked' : ''} ${x.off ? 'disabled' : ''}><span>${x.label}${x.off ? `<span class="muted">（${x.off}）</span>` : ''}</span></label>`).join("");
       return `<section class="card" style="display:flex;flex-direction:column;gap:12px">
         <div class="row"><h2>發送給助理（LINE 謝醫師Ai）</h2><button type="button" data-act="back">← 返回排班</button></div>
@@ -686,8 +691,8 @@
         const r = await fetch(API, { method: "POST", body: JSON.stringify({ act: "drline", d: key, items: [{ to: a.to, text, now: !!now }] }) }).then(x => x.json());
         if (!r.ok) throw new Error(r.err || "Google 沒回 ok");
         if (!a.test) {
-          const all = lineSent(); all[a.clinic] = all[a.clinic] || {};
-          lineEvents(a, true).forEach(ev => { all[a.clinic][evKey(ev)] = Date.now(); });
+          const all = lineSent(), k = aSk(a); all[k] = all[k] || {};
+          lineEvents(a, true).forEach(ev => { all[k][evKey(ev)] = Date.now(); });
           try { localStorage.setItem(SENT_KEY, JSON.stringify(all)); } catch (_) {}
         }
         L.text = null;
