@@ -124,7 +124,7 @@ let KEY = new URLSearchParams(location.search).get('d') || '';
 try { if (KEY) localStorage.setItem('drKey', KEY); else KEY = localStorage.getItem('drKey') || ''; } catch (e) {}
 let data = null, stale = false;
 // 2026-12-18：GitHub 讓手機留舊網頁最多 10 分鐘 → 打開時偷看最新版，版本不同就換新（改網頁時 VER 要改）
-const VER = '2026-12-20t';
+const VER = '2026-12-21a';
 fetch(location.pathname + '?nc=' + Date.now(), {cache: 'no-store'}).then(r => r.text()).then(t => {
   const m = t.match(/const VER = '([^']+)'/);
   if (m && m[1] !== VER) { const u = new URL(location.href); if (u.searchParams.get('v') !== m[1]) { u.searchParams.set('v', m[1]); location.replace(u); } }
@@ -166,7 +166,7 @@ function row(time, clinic, name, inner, cls) {
 }
 
 // 按鈕（2026-12-15 醫師要）：YA 不用送、口掃廢案、上班忽略。按了先變灰，Mac 下個整點照做（同口頭說／廢案清單／忽略捷徑），提醒事項自動打勾。
-const ACT = {ya: '不用送', scan: '廢案', work: '忽略'};
+const ACT = {ya: '不用送', scan: '廢案', work: '忽略', wsup: '知道了'};   // wsup：超級警告「知道了」（2026-12-21）＝提醒事項打勾，不算忽略
 function btn(kind, id, name) {
   if (!id) return '';
   const k = kind + ':' + id, on = data.acts && data.acts[k];
@@ -187,12 +187,17 @@ function warnings(d) {
   let h = '', n = 0;
   const cnt = (list, kind) => list.filter(x => !pressed(kind, x.id)).length;
   if (d.work.length) {
-    const wr = w => arow(`<div class="i">${w.super ? '‼️ ' : ''}${e(w.text)}</div>`
-         + (w.super ? '<div class="g">超級警告不能忽略</div>' : ''), 'work', w.super ? '' : w.id, w.text.slice(0, 20), w.super ? 'sup' : '');
-    const sp = d.work.filter(w => w.super), nm = d.work.filter(w => !w.super);
-    h += sp.map(wr).join('');                       // 超級警告一直攤開
+    const wr = w => arow(`<div class="i">${e(w.text)}</div>`, 'work', w.id, w.text.slice(0, 20), '');
+    // 超級警告（2026-12-21）：「知道了」→ 下個整點 Mac 把提醒事項打勾（隔天 LINE 不吵）；每天重發的隔天狀況還在會再紅
+    const sr = w => arow(`<div class="i">‼️ ${e(w.text)}</div>`
+         + `<div class="g">${w.rep ? '按知道了：今天不再提醒；明天狀況還在會再跳' : '按知道了：這個階段不再提醒'}</div>`, 'wsup', w.id, w.text.slice(0, 20), 'sup');
+    const ar = w => `<div class="row arow gone"><div class="m"><div class="i">‼️ ${e(w.text)}</div>`
+         + `<div class="g">✓ 知道了（${e(w.acked.slice(5).replace('-', '/'))}），提醒事項已打勾${w.rep ? '；明天狀況還在會再跳' : ''}</div></div></div>`;
+    const sp = d.work.filter(w => w.super && !w.acked), sa = d.work.filter(w => w.super && w.acked), nm = d.work.filter(w => !w.super);
+    h += sp.map(sr).join('');                       // 超級警告一直攤開
+    if (sa.length) h += sec('w-wsup', 'sub', `超級警告已按知道了　${sa.length}`, sa.map(ar).join(''));
     if (nm.length) h += sec('w-work', 'sub', `上班警告　${cnt(nm, 'work')}`, nm.map(wr).join(''));
-    n += cnt(d.work, 'work');
+    n += cnt(sp, 'wsup') + cnt(nm, 'work');
   }
   if (d.ya.length) {
     h += sec('w-ya', 'sub', `YA!SMILE 未送單　${cnt(d.ya, 'ya')}`, d.ya.map(r => arow(`<span class="n">${e(r.name)}</span> <span class="c">${e(r.clinic)}</span><div class="g">掃描 ${e(r.scan)}</div>`, 'ya', r.id, r.name)).join(''));
