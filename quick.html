@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>隱適美｜負荷</title>
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icon.png?v=2">
+<!-- 上班快速切換（2026-12-24 醫師要）：今日隱適美｜約診負荷，兩份都先載好，按一下就換。
+     只有外殼，病人資料不放 GitHub：資料、密碼、手機記住的內容都跟 index.html 共用（drKey、drData）。
+     故意不設成主畫面 App：CC 動畫要在 Safari 開新分頁，才有隱適美的登入。 -->
+<style>
+  :root{--bg:#f2f2f7;--fg:#1d1d1f;--mute:#6e6e73;--on:#0a58ca;--btn:#fff;--line:#d1d1d6;--red:#d70015;--page:#fff}
+  @media (prefers-color-scheme:dark){:root{--bg:#000;--fg:#f2f2f7;--mute:#98989d;--on:#2c6ddb;--btn:#2c2c2e;--line:#38383a;--red:#ff6961;--page:#1c1c1e}}
+  html,body{height:100%;margin:0}
+  body{display:flex;flex-direction:column;height:100dvh;background:var(--bg);color:var(--fg);font-family:-apple-system,"PingFang TC",sans-serif;-webkit-text-size-adjust:100%}
+  nav{display:flex;gap:8px;padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top));border-bottom:1px solid var(--line);flex:none}
+  nav button{flex:1;min-height:52px;border:1px solid var(--line);border-radius:12px;background:var(--btn);color:var(--fg);font:600 18px -apple-system,"PingFang TC",sans-serif;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  nav button small{display:block;font-size:12px;font-weight:400;color:var(--mute)}
+  nav button[aria-selected=true]{background:var(--on);border-color:var(--on);color:#fff}
+  nav button[aria-selected=true] small{color:#fff}
+  #msg{flex:none;padding:8px 14px;color:var(--red);font-size:15px}
+  #msg:empty{display:none}
+  main{position:relative;flex:1;min-height:0;background:var(--page)}
+  iframe{position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden}
+  iframe.on{visibility:visible}
+</style>
+</head>
+<body>
+<nav role="tablist">
+  <button role="tab" data-t="0">今日隱適美<small></small></button>
+  <button role="tab" data-t="1">約診負荷<small></small></button>
+</nav>
+<div id="msg" role="status">載入中…</div>
+<main><iframe title="今日隱適美"></iframe><iframe title="約診負荷"></iframe></main>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycby8MsLEAkGO_SRgHMQFzlC0l-1leYhMgbVq7SzHGZt1dJY9hLu-wJzJ3oZNEySo6T2V/exec';
+const SAVE = 'drData';
+const TITLES = ['今日隱適美／CC', '約診負荷'];         // 要跟 build.py PAGES 的標題一樣
+const VER = '2026-12-24a';                               // 改這頁時 VER 要改（同 index.html：GitHub 會留舊版 10 分鐘）
+fetch(location.pathname + '?nc=' + Date.now(), {cache: 'no-store'}).then(r => r.text()).then(t => {
+  const m = t.match(/const VER = '([^']+)'/);
+  if (m && m[1] !== VER) { const u = new URL(location.href); if (u.searchParams.get('v') !== m[1]) { u.searchParams.set('v', m[1]); location.replace(u); } }
+}).catch(() => {});
+
+let KEY = new URLSearchParams(location.search).get('d') || '';
+try { if (KEY) localStorage.setItem('drKey', KEY); else KEY = localStorage.getItem('drKey') || ''; } catch (e) {}
+
+const btns = [...document.querySelectorAll('nav button')], frames = [...document.querySelectorAll('iframe')];
+const msg = document.getElementById('msg'), shown = [null, null];
+
+function pick(i) {
+  btns.forEach((b, n) => b.setAttribute('aria-selected', n === i));
+  frames.forEach((f, n) => f.classList.toggle('on', n === i));
+  try { localStorage.setItem('drQuick', i); } catch (e) {}
+}
+btns.forEach((b, i) => b.addEventListener('click', () => pick(i)));
+
+frames.forEach(f => f.addEventListener('load', () => {   // CC 動畫另開分頁，這頁留著不動
+  try { f.contentDocument.querySelectorAll('a[href]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; }); } catch (e) {}
+}));
+
+function render(d) {
+  let miss = [];
+  TITLES.forEach((t, i) => {
+    const p = (d.pages || []).find(x => x.title === t);
+    if (!p) { miss.push(t); return; }
+    btns[i].querySelector('small').textContent = p.time + ' 更新';
+    if (shown[i] !== p.html) { shown[i] = p.html; frames[i].srcdoc = p.html; }   // 內容沒變就不重放，切回來才不會閃、位置也留著
+  });
+  msg.textContent = miss.length ? '沒讀到：' + miss.join('、') : '';
+}
+
+let loading = false;
+function load() {
+  if (!KEY) { msg.textContent = '這台的 Safari 還沒有密碼：請先在 Safari 打開一次醫師網頁，再回來這頁重新整理。'; return; }
+  if (loading) return;
+  loading = true;
+  fetch(API + '?api=1&d=' + encodeURIComponent(KEY)).then(r => r.json()).then(d => {
+    if (d.err && !d.pages) { msg.textContent = '讀不到最新資料：' + d.err; return; }
+    try { localStorage.setItem(SAVE, JSON.stringify(d)); } catch (e) {}
+    render(d);
+  }).catch(() => { msg.textContent = shown[0] || shown[1] ? '連不到網路，先顯示上次的內容。' : '讀不到資料（網路？）'; })
+    .finally(() => { loading = false; });
+}
+
+let first = 0;
+try { first = localStorage.getItem('drQuick') === '1' ? 1 : 0; } catch (e) {}
+pick(first);
+try { const old = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (old && old.pages) render(old); } catch (e) {}
+load();
+setInterval(() => { if (document.visibilityState === 'visible') load(); }, 300000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
+</script>
+</body>
+</html>
